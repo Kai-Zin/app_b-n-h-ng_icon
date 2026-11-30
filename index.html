@@ -611,10 +611,22 @@ html body .syncstat{margin-left:auto;background:transparent!important;box-shadow
 <style id="final-ui">
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(20px,env(safe-area-inset-bottom));width:max-content;max-width:88vw;background:#17243a;color:#fff;padding:10px 14px;border-radius:12px;font-size:13px;z-index:95;box-shadow:0 6px 20px #0004;text-align:center;line-height:1.4}
 .syncstat.warn{color:#e08a00!important}
+.goal-card{background:linear-gradient(135deg,#17243a 0%,#244b8a 100%);color:#fff;border-radius:14px;padding:14px 16px;margin-bottom:12px;box-shadow:0 8px 22px rgba(23,36,58,.14)}
+.goal-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.goal-title{font-weight:800;font-size:14.5px;display:flex;align-items:center;gap:6px}
+.goal-pct{font-weight:900;font-size:18px;color:#ffd966}
+.goal-bar{height:11px;background:rgba(255,255,255,.16);border-radius:999px;overflow:hidden;margin:9px 0 8px}
+.goal-fill{height:100%;background:linear-gradient(90deg,#ffd966,#22e39a);border-radius:999px;transition:width .4s ease}
+.goal-sub{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#d6e4ff;flex-wrap:wrap}
+.goal-sub strong{color:#fff}
+@media(min-width:1000px){.dash .d-goal{grid-column:1/-1;order:0}}
+.cust-trig{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 0;cursor:pointer;font-size:16px;font-weight:700;color:var(--ink)}
+.cust-trig span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cust-trig .caret{color:#3478ee;font-size:13px;font-weight:700;flex:none;background:#edf4ff;padding:4px 9px;border-radius:8px}
 </style>
 </head>
 <body><div class="app">
-<div class="topbar"><button id="menuBtn" class="menu-btn" aria-label="Mở menu" aria-expanded="false"><span></span><span></span><span></span></button><span class="tb-brand">🤑 Kiếm được 10 tỷ sẽ nghỉ làm</span><button id="syncStat" type="button" class="syncstat out">☁</button></div><div id="drawerBg" class="drawer-bg hidden"></div><aside id="drawer" class="drawer"><div class="drawer-head">🤑 Kiếm được 10 tỷ sẽ nghỉ làm<small>Làm hết mình, nghỉ hưu thật sớm 😎</small></div><nav class="menu"><button class="active" data-page="dashboard"><span class="mi" style="background:#dbeafe">📊</span>Tổng quan</button><button data-page="orders"><span class="mi" style="background:#ffe8cc">🧾</span>Đơn hàng</button><button data-page="customers"><span class="mi" style="background:#ece3ff">👥</span>Khách hàng</button><button data-page="cycle"><span class="mi" style="background:#d3f4f1">🔄</span>Chu kỳ nhập</button><button data-page="bonus"><span class="mi" style="background:#ffe0ee">💖</span>Các khách YÊU bonus</button><button data-page="buses"><span class="mi" style="background:#dfe6f7">🚚</span>Xe gửi tỉnh</button><button data-page="purchases"><span class="mi" style="background:#d7f0fb">🏭</span>Nhập hàng - tính tiền</button><button data-page="products"><span class="mi" style="background:#fff1c2">📦</span>Sản phẩm</button><button data-page="expenses"><span class="mi" style="background:#ffdede">💸</span>Chi phí</button><button data-page="reports"><span class="mi" style="background:#d9f5e3">📈</span>Báo cáo</button><button data-page="settings"><span class="mi" style="background:#e5edf5">☁️</span>Dữ liệu</button></nav><div class="drawer-note">💸 Mục tiêu: 10 tỷ rồi tính tiếp!</div></aside>
+<div class="topbar"><button id="menuBtn" class="menu-btn" aria-label="Mở menu" aria-expanded="false"><span></span><span></span><span></span></button><span class="tb-brand">🤑 Kiếm được 10 tỷ sẽ nghỉ làm</span><button id="syncStat" type="button" class="syncstat out">☁</button></div><div id="drawerBg" class="drawer-bg hidden"></div><aside id="drawer" class="drawer"><div class="drawer-head">🤑 Kiếm được 10 tỷ sẽ nghỉ làm<small>Làm hết mình, nghỉ hưu thật sớm 😎</small></div><nav class="menu"><button class="active" data-page="dashboard"><span class="mi" style="background:#dbeafe">📊</span>Tổng quan</button><button data-page="orders"><span class="mi" style="background:#ffe8cc">🧾</span>Đơn hàng</button><button data-page="customers"><span class="mi" style="background:#ece3ff">👥</span>Khách hàng</button><button data-page="purchases"><span class="mi" style="background:#d7f0fb">🏭</span>Nhập hàng - tính tiền</button><button data-page="cycle"><span class="mi" style="background:#d3f4f1">🔄</span>Chu kỳ nhập</button><button data-page="bonus"><span class="mi" style="background:#ffe0ee">💖</span>Các khách YÊU bonus</button><button data-page="products"><span class="mi" style="background:#fff1c2">📦</span>Sản phẩm</button><button data-page="expenses"><span class="mi" style="background:#ffdede">💸</span>Chi phí</button><button data-page="reports"><span class="mi" style="background:#d9f5e3">📈</span>Báo cáo</button><button data-page="settings"><span class="mi" style="background:#e5edf5">☁️</span>Dữ liệu</button></nav><div class="drawer-note">💸 Mục tiêu: 10 tỷ rồi tính tiếp!</div></aside>
 <main class="main"><header class="app-topbar"><div class="searchbox">⌕ <input id="globalSearch" placeholder="Tìm kiếm đơn hàng, khách hàng, sản phẩm..."></div><div class="profile-chip"><span class="profile-avatar">M</span><span><strong>Team nghỉ hưu sớm 😎</strong><small>Quản lý bán hàng</small></span></div></header><div class="top"><div><div class="muted" id="today"></div><h1 id="pageTitle">Tổng quan</h1></div><button id="quickAdd">＋ Tạo đơn hàng</button></div><div id="page"></div></main></div>
 <div id="modal" class="modal hidden"><div class="dialog"><div class="dialoghead"><h2 id="modalTitle"></h2><button class="secondary small" id="closeModal">✕</button></div><div id="modalBody"></div></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
@@ -624,6 +636,7 @@ html body .syncstat{margin-left:auto;background:transparent!important;box-shadow
 </div>
 <div id="orderPage" class="fp hidden"></div>
 <div id="pickPage" class="fp hidden" style="z-index:75"><div class="fp-head"><button type="button" onclick="closePicker()" aria-label="Quay lại">‹</button><h2>Chọn hàng hóa</h2></div><div class="fp-search"><input id="pickQ" placeholder="Lọc theo tên hàng..." oninput="renderPick()"></div><div class="fp-body" id="pickList"></div><div class="fp-foot"><button type="button" class="secondary" onclick="pickCustom()">＋ Sản phẩm ngoài</button><button type="button" onclick="pickDone()">Tiếp tục (<span id="pickCount">0</span>)</button></div></div>
+<div id="custPickPage" class="fp hidden" style="z-index:76"><div class="fp-head"><button type="button" onclick="closeCustPicker()" aria-label="Quay lại">‹</button><h2>Chọn khách hàng</h2></div><div class="fp-search"><input id="custPickQ" placeholder="🔍 Gõ tên, SĐT hoặc khu vực..." oninput="renderCustPick()"></div><div class="fp-body" id="custPickList"></div><div class="fp-foot"><button type="button" class="secondary" onclick="pickCustomer('')">👤 Khách lẻ / chưa lưu</button><button type="button" onclick="closeCustPicker();ocToggleNew(true)">＋ Khách mới</button></div></div>
 <script>
 const KEY='mysales_v1';
 let db=load();
@@ -636,10 +649,10 @@ function load(){
   try{
     raw=localStorage.getItem(KEY);
     let d=JSON.parse(raw)||{};
-    for(const k of ['orders','customers','products','expenses','buses','purchases','settlements'])if(!Array.isArray(d[k]))d[k]=[];
+    for(const k of ['orders','customers','products','expenses','purchases','settlements'])if(!Array.isArray(d[k]))d[k]=[];
     return d;
   }catch{
-    return{orders:[],customers:[],products:[],expenses:[],buses:[],purchases:[],settlements:[]};
+    return{orders:[],customers:[],products:[],expenses:[],purchases:[],settlements:[]};
   }
 }
 
@@ -696,12 +709,12 @@ function weekStart(d){let x=new Date(d+'T00:00:00');let day=(x.getDay()+6)%7;x.s
 function totals(orders,expenses){let r=orders.reduce((s,o)=>s+revenue(o),0),c=orders.reduce((s,o)=>s+cost(o),0),e=expensesTotal(expenses)+orders.reduce((s,o)=>s+num(o.extraCost),0);return{r,c,e,p:r-c-e,n:orders.length}}
 
 function render(){
-  document.getElementById('quickAdd').classList.toggle('hidden',page!=='dashboard');
+  document.getElementById('quickAdd').classList.toggle('hidden',page!=='dashboard'&&page!=='orders');
   document.getElementById('today').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  document.getElementById('pageTitle').textContent=({dashboard:'Tổng quan',orders:'Đơn hàng',customers:'Khách hàng',cycle:'Chu kỳ nhập hàng',bonus:'Các khách YÊU bonus',buses:'Xe gửi tỉnh',purchases:'Nhập hàng - tính tiền',products:'Sản phẩm',expenses:'Chi phí',reports:'Báo cáo',settings:'Dữ liệu'})[page];
+  document.getElementById('pageTitle').textContent=({dashboard:'Tổng quan',orders:'Đơn hàng',customers:'Khách hàng',purchases:'Nhập hàng - tính tiền',cycle:'Chu kỳ nhập hàng',bonus:'Các khách YÊU bonus',products:'Sản phẩm',expenses:'Chi phí',reports:'Báo cáo',settings:'Dữ liệu'})[page];
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   let el=document.getElementById('page');
-  el.innerHTML=({dashboard:dashboardPage,orders:ordersPage,customers:customersPage,cycle:cyclePage,bonus:bonusPage,buses:busesPage,purchases:purchasesPage,products:productsPage,expenses:expensesPage,reports:reportsPage,settings:settingsPage})[page]();
+  el.innerHTML=({dashboard:dashboardPage,orders:ordersPage,customers:customersPage,purchases:purchasesPage,cycle:cyclePage,bonus:bonusPage,products:productsPage,expenses:expensesPage,reports:reportsPage,settings:settingsPage})[page]();
 }
 
 function metric(label,value,note='',ico='•',tone='blue'){
@@ -728,16 +741,77 @@ function expenseBreakdown(orders,expenses){
   return{ads,other};
 }
 
+/* ===== Mục tiêu tài chính (Đồng bộ mọi thiết bị qua Supabase, không cần tạo bảng mới) ===== */
+const GOAL_KEY='mysales_goal', GOAL_ID='__GOAL__';
+function getGoal(){
+  const rec=db.expenses.find(e=>e.id===GOAL_ID);
+  if(rec&&rec.note){
+    try{
+      const g=JSON.parse(rec.note);
+      if(num(g.amount)>0)return {amount:num(g.amount), title:String(g.title||'').trim()};
+    }catch{}
+  }
+  try{
+    const g=JSON.parse(localStorage.getItem(GOAL_KEY)||'{}');
+    return {amount:num(g.amount)>0?num(g.amount):10_000_000_000, title:String(g.title||'').trim()};
+  }catch{return {amount:10_000_000_000, title:''}}
+}
+function fmtGoalShort(n){
+  if(n>=1_000_000_000){const b=n/1_000_000_000;return (Number.isInteger(b)?b:Number(b.toFixed(2)).toLocaleString('vi-VN'))+' tỷ'}
+  if(n>=1_000_000){const m=n/1_000_000;return (Number.isInteger(m)?m:Number(m.toFixed(1)).toLocaleString('vi-VN'))+' triệu'}
+  return money(n);
+}
+function openGoalModal(){
+  const g=getGoal();
+  const presets=[500_000_000,1_000_000_000,2_000_000_000,5_000_000_000,10_000_000_000];
+  openModal('🎯 Đặt mục tiêu lợi nhuận',`
+    <div class="field"><label>Chọn nhanh mốc mục tiêu</label>
+      <div class="toolbar" style="margin-bottom:4px">${presets.map(v=>`<button type="button" class="secondary small" onclick="G('gAmt').value='${fmtMoneyInput(v)}'">${fmtGoalShort(v)}</button>`).join('')}</div>
+    </div>
+    <div class="field"><label>Hoặc tự nhập số tiền mục tiêu (₫) *</label>
+      <input id="gAmt" data-money inputmode="numeric" value="${fmtMoneyInput(g.amount)}" placeholder="VD: 2.000.000.000">
+    </div>
+    <div class="field"><label>Tên mục tiêu (để trống sẽ tự hiện theo số tiền)</label>
+      <input id="gTitle" value="${esc(g.title)}" placeholder="VD: Đường tới 2 tỷ nghỉ hưu 😎">
+    </div>
+    <div class="actions"><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveGoal()">Lưu & đồng bộ</button></div>
+  `);
+}
+async function saveGoal(){
+  const amount=num(G('gAmt').value);
+  if(amount<=0)return alert('Vui lòng nhập số tiền mục tiêu lớn hơn 0');
+  const title=G('gTitle').value.trim();
+  if(moneyTipEl)moneyTipEl.style.display='none';
+  const raw=JSON.stringify({amount,title});
+  try{localStorage.setItem(GOAL_KEY,raw)}catch{}
+  let rec=db.expenses.find(e=>e.id===GOAL_ID);
+  const data={id:GOAL_ID,date:'1970-01-01',name:'[Cấu hình mục tiêu]',category:'Khác',type:'other',amount:0,orderId:'',note:raw,_u:Date.now()};
+  if(rec)Object.assign(rec,data);else{rec=data;db.expenses.push(rec)}
+  closeModal();
+  showLoading('Đang lưu & đồng bộ mục tiêu...');
+  try{
+    persist();
+    await pushSingleItem('expenses', rec);
+    render();
+    toast('🎯 Đã đồng bộ mục tiêu '+fmtGoalShort(amount)+' lên mọi thiết bị!');
+  }finally{hideLoading()}
+}
+
 function dashboardPage(){
   let now=today(),month=now.slice(0,7);
   let mo=db.orders.filter(o=>o.date.startsWith(month));
-  let me=db.expenses.filter(e=>e.date.startsWith(month)),mt=totals(mo,me),mb=expenseBreakdown(mo,me);
+  let me=db.expenses.filter(e=>e.id!==GOAL_ID&&e.date.startsWith(month)),mt=totals(mo,me),mb=expenseBreakdown(mo,me);
+  const gCfg=getGoal(),GOAL=gCfg.amount,goalLabel=gCfg.title||(`Đường tới ${fmtGoalShort(GOAL)} nghỉ hưu 😎`);
+  const allT=totals(db.orders,db.expenses.filter(e=>e.id!==GOAL_ID)),earned=allT.p;
+  const pctRaw=Math.max(0,(earned/GOAL)*100),pctBar=Math.min(100,pctRaw),remain=Math.max(0,GOAL-earned);
+  const pctTxt=pctRaw>=10?pctRaw.toFixed(1):pctRaw>=1?pctRaw.toFixed(2):pctRaw.toFixed(3);
   let recent=[...db.orders].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
   let overdue=db.customers.map(cycleInfo).filter(Boolean).filter(x=>!cycIsHidden(x)).map(x=>{x.st=cycleStatus(x);return x}).filter(x=>x.st==='late'||x.st==='soon'||(x.st==='new'&&x.since>=30)).sort((a,b)=>(a.left??9999)-(b.left??9999));
-  let days=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-6+i);let k=d.toLocaleDateString('sv-SE'),os=db.orders.filter(o=>o.date===k),es=db.expenses.filter(e=>e.date===k);let t=totals(os,es);return{key:k,label:k.slice(8)+'/'+k.slice(5,7),...t,totalCost:t.c+t.e}});
+  let days=Array.from({length:7},(_,i)=>{let d=new Date();d.setDate(d.getDate()-6+i);let k=d.toLocaleDateString('sv-SE'),os=db.orders.filter(o=>o.date===k),es=db.expenses.filter(e=>e.id!==GOAL_ID&&e.date===k);let t=totals(os,es);return{key:k,label:k.slice(8)+'/'+k.slice(5,7),...t,totalCost:t.c+t.e}});
   const rp=[{key:'r',label:'Doanh số',color:'#3478ee',type:'bar'},{key:'totalCost',label:'Chi phí',color:'#f29b38',type:'bar'},{key:'p',label:'Lợi nhuận',color:'#18a875',type:'line'}];
-  const srow=(lab,n)=>{let d=new Date();d.setDate(d.getDate()-n);let f=d.toLocaleDateString('sv-SE'),t=totals(db.orders.filter(o=>inRange(o.date,f,now)),db.expenses.filter(e=>inRange(e.date,f,now)));return `<tr><td>${lab}</td><td>${money(t.r)}</td><td class="${t.p<0?'negative':'positive'}">${money(t.p)}</td></tr>`};
+  const srow=(lab,n)=>{let d=new Date();d.setDate(d.getDate()-n);let f=d.toLocaleDateString('sv-SE'),t=totals(db.orders.filter(o=>inRange(o.date,f,now)),db.expenses.filter(e=>e.id!==GOAL_ID&&inRange(e.date,f,now)));return `<tr><td>${lab}</td><td>${money(t.r)}</td><td class="${t.p<0?'negative':'positive'}">${money(t.p)}</td></tr>`};
   return `<div class="dash">
+  <div class="goal-card d-goal" onclick="openGoalModal()" style="cursor:pointer" title="Chạm để đổi mục tiêu"><div class="goal-top"><div class="goal-title">🎯 ${esc(goalLabel)} <span style="font-size:11px;font-weight:600;opacity:.85;background:rgba(255,255,255,.16);padding:2px 7px;border-radius:99px">✏️ Đổi</span></div><div class="goal-pct">${pctTxt.replace('.',',')}%</div></div><div class="goal-bar"><div class="goal-fill" style="width:${pctBar}%"></div></div><div class="goal-sub"><span>Lãi tích lũy: <strong>${money(earned)}</strong> (${allT.n} đơn)</span><span>${remain>0?`Còn thiếu: <strong>${money(remain)}</strong>`:`🎉 Đã cán mốc ${fmtGoalShort(GOAL)}!`}</span></div></div>
   <details class="fold d-fin" open><summary>📅 Tài chính tháng này</summary><div class="fold-body"><div class="fin-grid"><div><small>Doanh thu</small><strong class="rev">${money(mt.r)}</strong></div><div><small>Lợi nhuận</small><strong class="${mt.p<0?'negative':'positive'}">${money(mt.p)}</strong></div></div>
   <div class="summary-stat"><span>Số đơn hàng</span><strong>${mo.length}</strong></div><div class="summary-stat"><span>Giá vốn hàng bán</span><strong>${money(mt.c)}</strong></div><div class="summary-stat"><span>Chi phí quảng cáo</span><strong>${money(mb.ads)}</strong></div><div class="summary-stat"><span>Chi phí khác</span><strong>${money(mb.other)}</strong></div>
   <button class="secondary full-btn" onclick="page='reports';render()">Xem báo cáo chi tiết →</button></div></details>
@@ -1018,99 +1092,7 @@ function cyclePage(){
     ${hide?`<button class="secondary small" onclick="cycShow('${esc(x.c.id)}')">↩ Theo dõi lại</button>`:`<button class="secondary small" onclick="cycHide('${esc(x.c.id)}')">🚫 Bỏ theo dõi</button>`}</div></div></div>`}).join(''):'<div class="notice">Chưa có khách nào ở nhóm này.</div>'}</div>
   <div class="notice" style="margin-top:12px">Dự báo theo từng sản phẩm: lượng khách đã lấy chia cho số ngày đến lần lấy kế tiếp ra mức dùng mỗi ngày (lấy tối đa 5 lần gần nhất). Lượng của lần nhập gần nhất chia mức dùng ra số ngày hàng đủ dùng. Khách lấy nhiều hơn thường lệ sẽ được báo hết muộn hơn, lấy ít hơn thì báo sớm hơn. Món khách đã lâu không lấy (trễ quá gấp đôi số ngày đủ dùng, tối thiểu 7 ngày) được bỏ qua để không báo oan khi khách vẫn đặt các món khác. Sản phẩm mới mua 1 lần chưa dự báo được, khi đó app tính tạm theo chu kỳ ngày. Khách bạn bấm "Bỏ theo dõi" sẽ biến mất khỏi danh sách và trang chủ (chỉ trên máy này), và tự quay lại nếu khách có đơn mới.</div>`;
 }
-/* ===== Xe gửi tỉnh: lưu trên máy + đồng bộ bảng buses trên Supabase (tách riêng như các bảng khác) ===== */
-function busList(){return db.buses||(db.buses=[])}
-function busById(id){return busList().find(b=>b.id===id)}
-let busForm=null;
-function busesPage(){
-  const list=[...busList()].sort((a,b)=>a.name.localeCompare(b.name,'vi'));
-  const names=b=>(b.customerIds||[]).map(id=>customer(id)?.name).filter(Boolean);
-  return `<div class="toolbar"><input id="busSearch" style="max-width:none;flex:1;min-width:0" placeholder="🔍 Tìm nhà xe, nơi gửi, khách..." oninput="busFilter(this.value)"><button onclick="openBus()">＋ Thêm nhà xe</button></div>
-  <div id="busRows" class="olist">${list.length?list.map(b=>{const cn=names(b);return `<div class="orow" onclick="showBus('${esc(b.id)}')" data-search="${esc([b.name,b.phone,b.pickup,b.dest,b.note,cn.join(' ')].join(' ').toLowerCase())}"><div class="oic">🚚</div><div class="omid"><div class="lname">${esc(b.name)}</div>
-    ${b.pickup?`<div class="lline">📍 ${esc(b.pickup)}</div>`:''}
-    ${b.dest?`<div class="lline">🎯 Gửi về: ${esc(b.dest)}</div>`:''}
-    ${(b.times||[]).length?`<div class="lline">⏰ ${b.times.map(esc).join(' · ')}</div>`:''}
-    ${cn.length?`<div class="lline">👥 ${cn.slice(0,3).map(esc).join(', ')}${cn.length>3?` +${cn.length-3} khách`:''}</div>`:''}</div></div>`}).join(''):'<div class="notice">Chưa có nhà xe nào. Bấm “＋ Thêm nhà xe” để lưu.</div>'}</div>`;
-}
-function busFilter(q){q=q.trim().toLowerCase();document.querySelectorAll('#busRows .orow').forEach(r=>r.classList.toggle('hidden',!!q&&!r.dataset.search.includes(q)))}
-function openBus(id){
-  const b=id?busById(id):null;
-  busForm={times:[...(b?.times||[])],cids:new Set(b?.customerIds||[])};
-  if(!busForm.times.length)busForm.times=[''];
-  openModal(b?'Sửa nhà xe':'Thêm nhà xe',`<div class="formgrid">
-   <div class="field"><label>Tên nhà xe *</label><input id="bName" value="${esc(b?.name||'')}"></div>
-   <div class="field"><label>Số điện thoại</label><input id="bPhone" type="tel" inputmode="tel" value="${esc(b?.phone||'')}"></div>
-   <div class="field span2"><label>Địa điểm gửi hàng</label><input id="bPickup" placeholder="VD: Bến xe Mỹ Đình, cổng số 3" value="${esc(b?.pickup||'')}"></div>
-   <div class="field span2"><label>Gửi về đâu</label><input id="bDest" placeholder="VD: Thái Nguyên, Bắc Kạn" value="${esc(b?.dest||'')}"></div>
-   <div class="field span2"><label>Giờ xe chạy (thêm nhiều chuyến tùy ý)</label><div id="bTimes"></div><button type="button" class="secondary small" onclick="busAddTime()">＋ Thêm giờ</button></div>
-   <div class="field span2"><label>Gửi cho khách nào <span id="bCustCount" class="muted"></span></label><input id="bCustQ" placeholder="🔍 Tìm khách..." oninput="busCustFilter()"><div id="bCustList" style="max-height:210px;overflow:auto;border:1px solid #dfe3ec;border-radius:10px;padding:2px 10px;margin-top:6px"></div></div>
-   <div class="field span2"><label>Ghi chú</label><textarea id="bNote" rows="2" placeholder="VD: cước, tên lơ xe...">${esc(b?.note||'')}</textarea></div></div>
-   <div class="actions"><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveBus('${b?esc(b.id):''}')">Lưu nhà xe</button></div>`);
-  busRenderTimes();busCustFilter();
-}
-function busRenderTimes(){
-  const el=G('bTimes');if(!el)return;
-  el.innerHTML=busForm.times.map((t,i)=>`<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px"><input type="time" value="${esc(t)}" oninput="busForm.times[${i}]=this.value" onchange="busForm.times[${i}]=this.value" style="flex:1"><button type="button" class="small danger" onclick="busDelTime(${i})">×</button></div>`).join('');
-}
-function busAddTime(){busForm.times.push('');busRenderTimes()}
-function busDelTime(i){busForm.times.splice(i,1);busRenderTimes()}
-function busCountTxt(){const n=G('bCustCount');if(n)n.textContent=busForm.cids.size?`(đã chọn ${busForm.cids.size})`:''}
-function busCustFilter(){
-  const q=(G('bCustQ')?.value||'').trim().toLowerCase();
-  const list=[...db.customers].sort((a,b)=>a.name.localeCompare(b.name,'vi')).filter(c=>!q||(c.name+' '+(c.area||'')).toLowerCase().includes(q));
-  G('bCustList').innerHTML=list.map(c=>`<label style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #eef0f6;margin:0"><input type="checkbox" ${busForm.cids.has(c.id)?'checked':''} onchange="busToggleCust('${esc(c.id)}',this.checked)" style="width:20px;height:20px;min-width:20px;padding:0;flex:none"><span style="flex:1">${esc(c.name)}${c.area?` <span class="muted">· ${esc(c.area)}</span>`:''}</span></label>`).join('')||'<div class="muted" style="padding:10px 0">Không có khách phù hợp</div>';
-  busCountTxt();
-}
-function busToggleCust(id,on){on?busForm.cids.add(id):busForm.cids.delete(id);busCountTxt()}
-async function saveBus(id){
-  const name=G('bName').value.trim();if(!name)return alert('Vui lòng nhập tên nhà xe');
-  const data={name,phone:G('bPhone').value.trim(),pickup:G('bPickup').value.trim(),dest:G('bDest').value.trim(),times:[...new Set(busForm.times.filter(Boolean))].sort(),customerIds:[...busForm.cids],note:G('bNote').value.trim(),_u:Date.now()};
-  let item;
-  if(id){item=busById(id);if(!item)return;Object.assign(item,data)}else{item={id:uid('XE'),...data};busList().push(item)}
-  if(!persist())return;
-  showLoading('Đang lưu nhà xe...');
-  let msg='✅ Đã lưu nhà xe',ms=3500;
-  try{
-    if(ensureCloud()){
-      if(navigator.onLine&&await restoreSession()){
-        if(!(await pushSingleItem('buses',item))){msg='⚠️ Đã lưu trên máy nhưng chưa đồng bộ được. Kiểm tra đã tạo bảng buses trên Supabase chưa.';ms=7000}
-      }else{msg='⚠️ Đã lưu trên máy, chưa đồng bộ vì đang offline hoặc chưa đăng nhập.';ms=6000}
-    }
-  }finally{hideLoading()}
-  closeModal();render();toast(msg,ms);
-}
-function applyCloudBuses(res){
-  // Chưa tạo bảng buses hoặc lỗi mạng: giữ nguyên dữ liệu đang có trên máy, không báo lỗi
-  if(!res||res.error||!Array.isArray(res.data))return;
-  const cloudBuses=res.data.map(r=>({id:r.id,name:r.name||'',phone:r.phone||'',pickup:r.pickup||'',dest:r.dest||'',times:Array.isArray(r.times)?r.times:[],customerIds:Array.isArray(r.customer_ids)?r.customer_ids:[],note:r.note||'',_u:r._u}));
-  const MIG='mysales_buses_migrated';
-  if(localStorage.getItem(MIG)==='1'){db.buses=cloudBuses;return}
-  // Lần đầu có bảng: giữ cả xe đã lưu trên máy và đẩy lên đám mây
-  const ids=new Set(cloudBuses.map(b=>b.id)),extra=busList().filter(b=>!ids.has(b.id));
-  db.buses=[...cloudBuses,...extra];
-  (async()=>{let ok=true;for(const b of extra){if(!(await pushSingleItem('buses',b)))ok=false}if(ok)try{localStorage.setItem(MIG,'1')}catch(e){}})();
-}
-function showBus(id){
-  const b=busById(id);if(!b)return;
-  const tel=String(b.phone||'').replace(/[^0-9+]/g,'');
-  const cn=(b.customerIds||[]).map(i=>customer(i)).filter(Boolean);
-  const row=(k,v)=>v?`<div style="padding:8px 0;border-bottom:1px solid #e8ecf5"><div class="muted" style="font-size:12px">${k}</div><div>${v}</div></div>`:'';
-  openModal(b.name,`<div>
-   ${tel?`<a href="tel:${tel}" style="display:block;text-align:center;padding:14px;margin-bottom:10px;border-radius:12px;background:#16a34a;color:#fff;font-size:18px;font-weight:700;text-decoration:none">📞 Gọi ${esc(b.phone)}</a>`:'<div class="notice" style="margin-bottom:10px">Chưa có số điện thoại nhà xe.</div>'}
-   ${row('📍 Địa điểm gửi hàng',esc(b.pickup||''))}${row('🎯 Gửi về',esc(b.dest||''))}
-   ${row('⏰ Giờ xe chạy',(b.times||[]).map(t=>`<span class="tag">${esc(t)}</span>`).join(' '))}
-   ${row('👥 Gửi cho khách',cn.map(c=>esc(c.name)).join(', '))}${row('📝 Ghi chú',esc(b.note||''))}
-  </div><div class="actions"><button class="danger" onclick="delBus('${esc(b.id)}')">Xóa</button><button class="secondary" onclick="openBus('${esc(b.id)}')">Sửa</button><button onclick="closeModal()">Đóng</button></div>`);
-}
-function delBus(id){
-  const b=busById(id);if(!b||!confirm('Xóa nhà xe '+b.name+'?'))return;
-  db.buses=busList().filter(x=>x.id!==id);persist();deleteRemoteItem('buses',id);closeModal();render();toast('🗑 Đã xóa nhà xe');
-}
-function busNote(cid){
-  const bs=busList().filter(b=>(b.customerIds||[]).includes(cid));
-  if(!bs.length)return '';
-  return `<div class="notice" style="margin-top:10px">🚚 Gửi tỉnh qua: ${bs.map(b=>{const t=String(b.phone||'').replace(/[^0-9+]/g,'');return t?`<a href="tel:${t}">${esc(b.name)}</a>`:esc(b.name)}).join(', ')}</div>`;
-}
+
 /* ===== Nhập hàng - tính tiền: ghi từng đơn nhập theo ngày, sau đó chốt thanh toán một lần cho bên kho ===== */
 function purList(){return db.purchases||(db.purchases=[])}
 function setList(){return db.settlements||(db.settlements=[])}
@@ -1356,13 +1338,13 @@ function productsPage(){
 }
 
 function expensesPage(){
-  let list=[...db.expenses].sort((a,b)=>b.date.localeCompare(a.date));
+  let list=db.expenses.filter(e=>e.id!=='__GOAL__').sort((a,b)=>b.date.localeCompare(a.date));
   return `<div class="toolbar"><button onclick="openExpense()">＋ Ghi chi phí</button></div><div class="olist">${list.map(e=>{let ads=(e.type||(e.category==='Quảng cáo'?'ads':'other'))==='ads';return `<div class="orow"><div class="oic">${ads?'📣':'🧾'}</div><div class="omid"><div class="lname">${esc(e.name)}</div><div class="lline">${dateFmt(e.date)} · ${ads?'Quảng cáo':'Chi phí khác'}${e.category&&e.category!=='Quảng cáo'?' · '+esc(e.category):''}</div><div class="lmeta">${e.orderId?'Gắn với đơn '+esc(e.orderId):'Chi phí chung'}${e.note?' · '+esc(e.note):''}</div></div><div class="oright"><div class="oamt">${money(e.amount)}</div><button class="ldel" aria-label="Xóa chi phí" onclick="del('expenses','${e.id}')">🗑</button></div></div>`}).join('')||'<div class="empty">Chưa có chi phí</div>'}</div>`;
 }
 
 function reportsPage(){
   let mode=window.reportMode||'day',anchor=window.reportDate||today(),{from,to}=reportRange(mode,anchor);
-  let oo=db.orders.filter(o=>inRange(o.date,from,to)),ee=db.expenses.filter(e=>inRange(e.date,from,to)),tt=totals(oo,ee),bb=expenseBreakdown(oo,ee),allCost=tt.c+bb.ads+bb.other;
+  let oo=db.orders.filter(o=>inRange(o.date,from,to)),ee=db.expenses.filter(e=>e.id!=='__GOAL__'&&inRange(e.date,from,to)),tt=totals(oo,ee),bb=expenseBreakdown(oo,ee),allCost=tt.c+bb.ads+bb.other;
   let label=mode==='day'?dateFmt(anchor):mode==='week'?'Tuần '+dateFmt(from)+' – '+dateFmt(to):'Tháng '+anchor.slice(5,7)+'/'+anchor.slice(0,4);
   let hint=mode==='day'?'Chọn ngày':mode==='week'?'Chọn ngày bất kỳ trong tuần':'Chọn tháng';
   let pick=mode==='month'?`<input type="month" value="${anchor.slice(0,7)}" onchange="reportSet(this.value&&this.value+'-01')">`:`<input type="date" value="${anchor}" onchange="reportSet(this.value)">`;
@@ -1382,7 +1364,7 @@ function reportsPage(){
 
 function settingsPage(){
   let cfg=JSON.parse(localStorage.getItem('mysales_supabase_config')||'{}');
-  return `${syncPanel()}${zoomPanel()}<section class="panel"><h2>Kết nối Supabase (Đồng bộ tách bảng siêu tốc)</h2><div class="notice">${cloudUser?`Đã đăng nhập: ${esc(cloudUser.email)} · Đang dùng chế độ đồng bộ từng mục riêng biệt.`:'Nhập Project URL và publishable key rồi đăng nhập.'}</div><div class="formgrid"><div class="field span2"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc(cfg.url||'')}"></div><div class="field span2"><label>Supabase publishable key</label><input id="sbKey" placeholder="sb_publishable_... hoặc anon key" value="${esc(cfg.key||'')}"></div><div class="field"><label>Email</label><input id="sbEmail" type="email" placeholder="email của bạn"></div><div class="field"><label>Mật khẩu</label><input id="sbPass" type="password" placeholder="Mật khẩu tài khoản"></div></div><div class="toolbar"><button onclick="connectCloud()">Lưu cấu hình</button><button class="secondary" onclick="cloudSignUp()">Tạo tài khoản</button><button class="secondary" onclick="cloudSignIn()">Đăng nhập & tải dữ liệu</button><button class="secondary" onclick="cloudSignOut()">Đăng xuất</button></div></section><section class="panel" style="margin-top:15px"><h2>Sao lưu và khôi phục dữ liệu</h2><div class="toolbar"><button onclick="backup()">↓ Xuất bản sao lưu JSON</button><label class="secondary" style="padding:10px 14px;border-radius:10px;cursor:pointer"><input type="file" id="restoreFile" accept="application/json" style="display:none" onchange="restore(event)">↑ Khôi phục từ JSON (Đẩy lên 4 bảng)</label><button class="secondary" onclick="exportOrders()">Xuất đơn hàng CSV</button></div><div class="summaryline"><span>Đơn hàng</span><strong>${db.orders.length}</strong></div><div class="summaryline"><span>Khách hàng</span><strong>${db.customers.length}</strong></div><div class="summaryline"><span>Sản phẩm</span><strong>${db.products.length}</strong></div><div class="summaryline"><span>Khoản chi</span><strong>${db.expenses.length}</strong></div></section>`;
+  return `${syncPanel()}${zoomPanel()}<section class="panel"><h2>Kết nối Supabase (Đồng bộ tách bảng siêu tốc)</h2><div class="notice">${cloudUser?`Đã đăng nhập: ${esc(cloudUser.email)} · Đang dùng chế độ đồng bộ từng mục riêng biệt.`:'Nhập Project URL và publishable key rồi đăng nhập.'}</div><div class="formgrid"><div class="field span2"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc(cfg.url||'')}"></div><div class="field span2"><label>Supabase publishable key</label><input id="sbKey" placeholder="sb_publishable_... hoặc anon key" value="${esc(cfg.key||'')}"></div><div class="field"><label>Email</label><input id="sbEmail" type="email" placeholder="email của bạn"></div><div class="field"><label>Mật khẩu</label><input id="sbPass" type="password" placeholder="Mật khẩu tài khoản"></div></div><div class="toolbar"><button onclick="connectCloud()">Lưu cấu hình</button><button class="secondary" onclick="cloudSignUp()">Tạo tài khoản</button><button class="secondary" onclick="cloudSignIn()">Đăng nhập & tải dữ liệu</button><button class="secondary" onclick="cloudSignOut()">Đăng xuất</button></div></section><section class="panel" style="margin-top:15px"><h2>Sao lưu và khôi phục dữ liệu</h2><div class="toolbar"><button onclick="backup()">↓ Xuất bản sao lưu JSON</button><label class="secondary" style="padding:10px 14px;border-radius:10px;cursor:pointer"><input type="file" id="restoreFile" accept="application/json" style="display:none" onchange="restore(event)">↑ Khôi phục từ JSON (Đẩy lên 4 bảng)</label><button class="secondary" onclick="exportOrders()">Xuất đơn hàng CSV</button></div><div class="summaryline"><span>Đơn hàng</span><strong>${db.orders.length}</strong></div><div class="summaryline"><span>Khách hàng</span><strong>${db.customers.length}</strong></div><div class="summaryline"><span>Sản phẩm</span><strong>${db.products.length}</strong></div><div class="summaryline"><span>Khoản chi</span><strong>${db.expenses.filter(e=>e.id!=='__GOAL__').length}</strong></div></section>`;
 }
 
 function openModal(title,html,after){
@@ -1440,7 +1422,7 @@ async function saveCustomer(id=null){
 
 function editCustomer(id){
   let c=customer(id);if(!c)return;
-  openModal('Chỉnh sửa khách hàng',`<div class="formgrid"><div class="field"><label>Tên khách hàng *</label><input id="cName" required value="${esc(c.name)}"></div><div class="field"><label>Số điện thoại</label><input id="cPhone" value="${esc(c.phone||'')}"></div><div class="field"><label>Khu vực / tỉnh thành</label><input id="cArea" value="${esc(c.area||'')}"></div><div class="field"><label>Địa chỉ chi tiết</label><input id="cAddress" value="${esc(c.address||'')}"></div><div class="field span2"><label>Ghi chú</label><textarea id="cNote" rows="2">${esc(c.note||'')}</textarea></div></div>${busNote(id)}<div class="actions"><button class="secondary" onclick="showCustPrices('${id}')">💲 Bảng giá</button><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveCustomer('${id}')">Lưu thay đổi</button></div>`);
+  openModal('Chỉnh sửa khách hàng',`<div class="formgrid"><div class="field"><label>Tên khách hàng *</label><input id="cName" required value="${esc(c.name)}"></div><div class="field"><label>Số điện thoại</label><input id="cPhone" value="${esc(c.phone||'')}"></div><div class="field"><label>Khu vực / tỉnh thành</label><input id="cArea" value="${esc(c.area||'')}"></div><div class="field"><label>Địa chỉ chi tiết</label><input id="cAddress" value="${esc(c.address||'')}"></div><div class="field span2"><label>Ghi chú</label><textarea id="cNote" rows="2">${esc(c.note||'')}</textarea></div></div><div class="actions"><button class="secondary" onclick="showCustPrices('${id}')">💲 Bảng giá</button><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveCustomer('${id}')">Lưu thay đổi</button></div>`);
 }
 
 // 2. SẢN PHẨM
@@ -1682,10 +1664,6 @@ async function pushSingleItem(table, item) {
       payload.order_id = item.orderId || '';
       delete payload.orderId;
     }
-    if(table === 'buses') {
-      payload.customer_ids = item.customerIds || [];
-      delete payload.customerIds;
-    }
     let { error } = await cloud.from(table).upsert(payload);
     if(error) throw error;
     markOk();
@@ -1709,12 +1687,11 @@ async function pullLightweightStartup() {
   if(!cloudUser || !ensureCloud() || !navigator.onLine) return;
   setSync('busy');
   try {
-    // 1. Tải song song Orders, Customers, Expenses (toàn bộ là text nên cực nhẹ, chỉ vài KB)
-    const [resO, resC, resE, resB, resPur, resSet] = await Promise.all([
+    // 1. Tải song song Orders, Customers, Expenses, Purchases, Settlements (toàn bộ là text nên cực nhẹ)
+    const [resO, resC, resE, resPur, resSet] = await Promise.all([
       cloud.from('orders').select('*').eq('user_id', cloudUser.id),
       cloud.from('customers').select('*').eq('user_id', cloudUser.id),
       cloud.from('expenses').select('*').eq('user_id', cloudUser.id),
-      cloud.from('buses').select('*').eq('user_id', cloudUser.id),
       cloud.from('purchases').select('*').eq('user_id', cloudUser.id),
       cloud.from('settlements').select('*').eq('user_id', cloudUser.id)
     ]);
@@ -1726,7 +1703,6 @@ async function pullLightweightStartup() {
       }));
     }
     if(resC.data) db.customers = resC.data;
-    applyCloudBuses(resB);
     applyCloudSimple('purchases',resPur);
     applyCloudSimple('settlements',resSet);
     if(resE.data) {
@@ -1772,14 +1748,13 @@ async function pullLightweightStartup() {
   }
 }
 
-/* Đẩy toàn bộ dữ liệu từ file JSON backup lên 4 bảng mới */
+/* Đẩy toàn bộ dữ liệu từ file JSON backup lên đám mây */
 async function pushAllFromBackup() {
   if(!cloudUser) return;
   for(let c of db.customers) await pushSingleItem('customers', c);
   for(let p of db.products) await pushSingleItem('products', p);
   for(let o of db.orders) await pushSingleItem('orders', o);
   for(let e of db.expenses) await pushSingleItem('expenses', e);
-  for(let b of busList()) await pushSingleItem('buses', b);
   for(let b of purList()) await pushSingleItem('purchases', b);
   for(let b of setList()) await pushSingleItem('settlements', b);
 }
@@ -1860,17 +1835,18 @@ boot();
 /* ===== TRANG TẠO ĐƠN TOÀN MÀN HÌNH ===== */
 const G=id=>document.getElementById(id);
 let pickSel=new Set();
-const custOpts=sel=>'<option value="">Khách lẻ / chưa lưu</option>'+db.customers.map(c=>`<option value="${esc(c.id)}"${c.id===sel?' selected':''}>${esc(c.name)}${c.area?' · '+esc(c.area):''}</option>`).join('');
+const custLabel=id=>{const c=customer(id);return c?`${c.name}${c.area?' · '+c.area:''}`:'Khách lẻ / chưa lưu'};
 
 let editingOrderId=null;
 function openOrder(editId){
   const eo=editId?db.orders.find(x=>x.id===editId):null;
   editingOrderId=eo?eo.id:null;
   orderLines=eo?eo.lines.map(l=>({...l,manual:true})):[];
+  const initCid=eo?(eo.customerId||''):'';
   G('orderPage').innerHTML=`<div class="fp-head"><button type="button" onclick="closeOrderPage(true)">‹</button><h2>${eo?'Sửa đơn bán':'Thêm đơn bán'}</h2><button type="button" class="fp-save" onclick="saveOrder()">💾 Lưu</button></div>
 <div class="fp-body">
  <div class="sec"><div class="sec-head"><strong>Hàng hóa</strong><button type="button" class="secondary" onclick="openPicker()">＋ Thêm</button></div><div id="orderLines"></div></div>
- <div class="sec"><div class="sec-head"><div class="grow"><small class="muted">Khách hàng</small><select id="oCustomer" onchange="ocShow()">${custOpts(eo?eo.customerId:'')}</select></div><button type="button" class="secondary" onclick="ocToggleNew()">＋ Thêm</button></div>
+ <div class="sec"><div class="sec-head"><div class="grow"><small class="muted">Khách hàng</small><input type="hidden" id="oCustomer" value="${esc(initCid)}"><div class="cust-trig" role="button" tabindex="0" onclick="openCustPicker()"><span id="ocName">${esc(custLabel(initCid))}</span><span class="caret">🔍 Chọn</span></div></div><button type="button" class="secondary" onclick="ocToggleNew()">＋ Thêm</button></div>
   <div class="kv"><span>📞 SĐT</span><b id="ocPhone">Không có</b></div><div class="kv"><span>🏠 Địa chỉ</span><b id="ocAddr">Không có</b></div>
   <div id="ocNew" class="hidden"><div class="kv"><span>Tên *</span><input id="nName"></div><div class="kv"><span>SĐT</span><input id="nPhone" inputmode="tel"></div><div class="kv"><span>Khu vực</span><input id="nArea" placeholder="Từ Sơn, Bắc Ninh"></div><div class="kv"><span>Địa chỉ</span><input id="nAddress"></div><button type="button" class="full-btn" onclick="ocSaveNew()">Lưu khách hàng</button></div></div>
  <div class="sec"><div class="kv"><span>Ngày bán</span><input id="oDate" type="date" value="${eo?eo.date:today()}"></div><div class="kv"><span>Ghi chú</span><input id="oNote" placeholder="Giao sáng trước 9h..." value="${esc(eo?(eo.note||''):'')}"></div></div>
@@ -1880,7 +1856,32 @@ function openOrder(editId){
   G('orderPage').classList.remove('hidden');document.body.style.overflow='hidden';renderOrderLines();ocShow();
 }
 
-function closeOrderPage(ask){if(ask&&orderLines.length&&!confirm(editingOrderId?'Bỏ các thay đổi của đơn này?':'Bỏ đơn đang tạo?'))return;editingOrderId=null;G('orderPage').classList.add('hidden');G('orderPage').innerHTML='';document.body.style.overflow=''}
+function closeOrderPage(ask){if(ask&&orderLines.length&&!confirm(editingOrderId?'Bỏ các thay đổi của đơn này?':'Bỏ đơn đang tạo?'))return;editingOrderId=null;closeCustPicker();G('orderPage').classList.add('hidden');G('orderPage').innerHTML='';document.body.style.overflow=''}
+
+/* --- Bộ chọn & tìm kiếm khách hàng siêu tốc --- */
+const vnNorm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+function openCustPicker(){
+  G('custPickQ').value='';
+  G('custPickPage').classList.remove('hidden');
+  renderCustPick();
+  setTimeout(()=>G('custPickQ')?.focus(),40);
+}
+function closeCustPicker(){G('custPickPage')?.classList.add('hidden')}
+function renderCustPick(){
+  const q=vnNorm(G('custPickQ')?.value.trim()||''),cur=G('oCustomer')?.value||'';
+  const list=[...db.customers].sort((a,b)=>a.name.localeCompare(b.name,'vi'))
+    .filter(c=>!q||vnNorm(`${c.name} ${c.phone||''} ${c.area||''} ${c.address||''}`).includes(q));
+  G('custPickList').innerHTML=list.map(c=>{
+    const on=c.id===cur,sub=[c.phone,c.area,c.address].filter(Boolean).join(' · ')||'Chưa có SĐT / địa chỉ';
+    return `<div class="pk ${on?'on':''}" onclick="pickCustomer('${esc(c.id)}')"><div class="th">👤<div class="tick">✓</div></div><div class="nm"><div>${esc(c.name)}</div><div class="muted" style="font-weight:400;font-size:12px;margin-top:2px">${esc(sub)}</div></div></div>`;
+  }).join('')||'<div class="empty">Không tìm thấy khách phù hợp. Bấm “＋ Khách mới” bên dưới để thêm.</div>';
+}
+function pickCustomer(id){
+  if(G('oCustomer'))G('oCustomer').value=id;
+  closeCustPicker();
+  ocShow();
+}
+
 /* ===== Giá riêng theo khách: nhớ giá lần mua gần nhất của từng khách cho từng sản phẩm ===== */
 function lineKey(l){return l.productId?('p:'+l.productId):('n:'+String(l.name||'').trim().toLowerCase())}
 function custPriceMap(cid){
@@ -1913,8 +1914,19 @@ function showCustPrices(id){
   }).join('');
   openModal('Bảng giá: '+esc(c.name),`<div>${rows||'<div class="notice">Khách này chưa có đơn nào để nhớ giá.</div>'}</div><div class="muted" style="font-size:12px;margin-top:8px">Đây là giá của lần mua gần nhất. Khi tạo đơn mới cho khách này, app tự điền các giá này (bạn vẫn sửa được).</div><div class="actions"><button class="secondary" onclick="editCustomer('${esc(id)}')">‹ Quay lại</button><button onclick="closeModal()">Đóng</button></div>`);
 }
-function ocShow(){let c=customer(G('oCustomer').value);G('ocPhone').textContent=c?.phone||'Không có';G('ocAddr').textContent=[c?.area,c?.address].filter(Boolean).join(' · ')||'Không có';applyCustPrices();renderOrderLines()}
-function ocToggleNew(){G('ocNew').classList.toggle('hidden')}
+function ocShow(){
+  const cid=G('oCustomer')?.value||'';
+  if(G('ocName'))G('ocName').textContent=custLabel(cid);
+  let c=customer(cid);
+  G('ocPhone').textContent=c?.phone||'Không có';
+  G('ocAddr').textContent=[c?.area,c?.address].filter(Boolean).join(' · ')||'Không có';
+  applyCustPrices();
+  renderOrderLines();
+}
+function ocToggleNew(forceOpen){
+  if(forceOpen===true){G('ocNew').classList.remove('hidden');setTimeout(()=>G('nName')?.focus(),40);return}
+  G('ocNew').classList.toggle('hidden');
+}
 
 async function ocSaveNew(){
   let name=G('nName').value.trim();if(!name)return alert('Vui lòng nhập tên khách hàng');
@@ -1924,7 +1936,7 @@ async function ocSaveNew(){
     db.customers.push(c);
     persist();
     await pushSingleItem('customers', c);
-    G('oCustomer').innerHTML=custOpts(c.id);
+    G('oCustomer').value=c.id;
     G('ocNew').classList.add('hidden');
     ['nName','nPhone','nArea','nAddress'].forEach(k=>G(k).value='');
     ocShow();
