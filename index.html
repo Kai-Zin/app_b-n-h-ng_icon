@@ -648,12 +648,38 @@ const num=v=>Number(String(v??'').replace(/[^0-9-]/g,''))||0;
 const qtyVal=v=>{let n=parseFloat(String(v??'').replace(',','.'));return Number.isFinite(n)?n:0};
 const fmtMoneyInput=v=>{let d=String(v??'').replace(/[^0-9]/g,'');return d?d.replace(/\B(?=(\d{3})+(?!\d))/g,'.'):''};
 
-document.addEventListener('input',e=>{
-  if(e.target.matches('[data-money],#pCost,#pPrice,#eAmount,#oExtra')||((e.target.tagName==='INPUT')&&e.target.inputMode==='numeric'&&e.target.title!=='Số lượng'&&!e.target.title?.includes('Số lượng'))){
-    let el=e.target,old=el.value,next=fmtMoneyInput(old);
-    if(next!==old){el.value=next;try{el.setSelectionRange(next.length,next.length)}catch(_){}}
-  }
+/* Ô nhập tiền: KHÔNG sửa nội dung ô khi đang gõ (tránh bàn phím điện thoại làm nhảy/lặp số).
+   Đang gõ chỉ hiện bong bóng "100.000 ₫" để dễ đếm số 0; định dạng dấu chấm khi rời ô. */
+const isMoneyEl=el=>!!el&&el.tagName==='INPUT'&&(el.matches('[data-money],#pCost,#pPrice,#eAmount,#oExtra')||(el.inputMode==='numeric'&&el.title!=='Số lượng'&&!(el.title||'').includes('Số lượng')));
+let moneyTipEl=null;
+function moneyTip(){
+  if(!moneyTipEl){moneyTipEl=document.createElement('div');moneyTipEl.id='moneyTip';
+    moneyTipEl.style.cssText='position:fixed;z-index:99999;background:#18233b;color:#fff;font-weight:700;font-size:15px;padding:5px 12px;border-radius:999px;box-shadow:0 2px 10px rgba(0,0,0,.3);pointer-events:none;display:none;white-space:nowrap';
+    document.body.appendChild(moneyTipEl)}
+  return moneyTipEl;
+}
+function showMoneyTip(el){
+  const t=moneyTip(),d=String(el.value||'').replace(/[^0-9]/g,'');
+  if(!d){t.style.display='none';return}
+  t.textContent=fmtMoneyInput(d)+' ₫';t.style.display='block';
+  const r=el.getBoundingClientRect();
+  t.style.left=Math.max(8,Math.min(innerWidth-t.offsetWidth-8,r.right-t.offsetWidth))+'px';
+  t.style.top=Math.max(8,r.top-t.offsetHeight-6)+'px';
+}
+document.addEventListener('input',e=>{if(isMoneyEl(e.target))showMoneyTip(e.target)});
+document.addEventListener('focusin',e=>{
+  const el=e.target;if(!isMoneyEl(el))return;
+  const raw=String(el.value||'').replace(/[^0-9]/g,'');
+  if(raw!==el.value){el.value=raw;try{el.setSelectionRange(raw.length,raw.length)}catch(_){}}
+  showMoneyTip(el);
 });
+document.addEventListener('focusout',e=>{
+  const el=e.target;if(!isMoneyEl(el))return;
+  el.value=fmtMoneyInput(el.value);
+  if(moneyTipEl)moneyTipEl.style.display='none';
+});
+addEventListener('scroll',()=>{const a=document.activeElement;if(isMoneyEl(a))showMoneyTip(a)},true);
+
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toLocaleDateString('sv-SE');
