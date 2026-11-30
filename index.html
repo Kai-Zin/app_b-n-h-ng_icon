@@ -1274,7 +1274,8 @@ async function doSettle(){
   if(!persist())return;
   showLoading('Đang lưu thanh toán...');const rs=[];
   try{rs.push(await cloudPush('settlements',s));for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
-  closeSettle();window.purFilter='history';render();const w=cloudWarn(rs);toast(w||'✅ Đã ghi nhận thanh toán '+money(c.total),w?7000:4000);
+  closeSettle();window.purFilter='history';render();
+  const w=cloudWarn(rs);toast(w||'✅ Đã ghi nhận thanh toán '+money(c.total),w?7000:4000);
 }
 function showSettle(id){
   const s=setList().find(x=>x.id===id);if(!s)return;
@@ -1284,7 +1285,122 @@ function showSettle(id){
   openModal('Đợt thanh toán',`<div><div style="padding:4px 0 8px">📅 Ngày thanh toán: <b>${dateFmt(s.date)}</b></div>${rows||'<div class="muted">Không còn đơn nào trong đợt này.</div>'}
   ${ex?`<div style="margin-top:8px"><div class="muted" style="font-size:12px">Chi phí thêm</div>${ex}</div>`:''}
   <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:17px"><strong>Tổng đã thanh toán</strong><strong>${money(s.total)}</strong></div>${s.note?`<div class="muted">📝 ${esc(s.note)}</div>`:''}</div>
-  <div class="actions"><button class="danger" onclick="undoSettle('${esc(s.id)}')">↩ Hoàn tác</button><button onclick="closeModal()">Đóng</button></div>`);
+  <div class="actions"><button class="danger" onclick="undoSettle('${esc(s.id)}')">↩ Hoàn tác</button><button class="secondary" onclick="showSettleInvoice('${esc(s.id)}')">📊 Xuất bảng</button><button onclick="closeModal()">Đóng</button></div>`);
+}
+
+/* ===== Bảng thanh toán tiền hàng dạng ảnh (làm giống cơ chế drawInvoice / showInvoice) ===== */
+let setSheetState=null;
+function getSettleItems(s){
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean)
+    .sort((a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0));
+  const out=[];
+  ps.forEach(p=>(p.lines||[]).forEach(l=>out.push({date:p.date,name:l.name,qty:qtyVal(l.qty),price:num(l.price)})));
+  return out;
+}
+async function drawSettleSheet(s){
+  const items=getSettleItems(s), extras=(s.extras||[]).filter(x=>num(x.amount)>0);
+  const S=3, F='Roboto,"Segoe UI",Arial,sans-serif', P=20;
+  // Cột: STT | Ngày nhập | Mặt hàng | Số lượng | Đơn giá | Thành Tiền
+  const X=[0, 62, 194, 474, 594, 744, 906], W=X[6], B='#a2abc0';
+  const fmtN=n=>Number(n||0).toLocaleString('vi-VN');
+  const m=document.createElement('canvas').getContext('2d');
+  m.font='16px '+F;
+  const wrap=(t,maxW)=>{
+    const out=[];let cur='';
+    String(t||'').split(/\s+/).forEach(wd=>{
+      const test=cur?cur+' '+wd:wd;
+      if(cur&&m.measureText(test).width>maxW){out.push(cur);cur=wd}else cur=test;
+    });
+    if(cur)out.push(cur);
+    return out.length?out:[''];
+  };
+  const rows=items.map((it,idx)=>{
+    const lines=wrap(it.name, X[3]-X[2]-12);
+    const amt=Math.round(qtyVal(it.qty)*num(it.price));
+    return {stt:idx+1, date:dateFmt(it.date), lines, qty:purQ(it.qty), price:fmtN(it.price), amt:fmtN(amt), h:Math.max(28, lines.length*20+8)};
+  });
+  const exRows=extras.map(ex=>{
+    const lines=wrap(ex.name||'Chi phí thêm', X[5]-X[1]-12);
+    return {lines, amt:fmtN(ex.amount), h:Math.max(28, lines.length*20+8)};
+  });
+  const headH=28, totH=28;
+  const bodyH=rows.reduce((a,r)=>a+r.h,0)+exRows.reduce((a,r)=>a+r.h,0);
+  const H=headH+bodyH+totH, CW=W+2*P, CH=H+2*P;
+  const cv=document.createElement('canvas'); cv.width=CW*S; cv.height=CH*S;
+  const g=cv.getContext('2d'); g.scale(S,S); g.textBaseline='middle';
+  g.fillStyle='#fff'; g.fillRect(0,0,CW,CH); g.translate(P,P);
+
+  g.strokeStyle=B; g.lineWidth=1;
+  const hl=y=>{g.beginPath();g.moveTo(0,y+.5);g.lineTo(W,y+.5);g.stroke()};
+  const vl=(x,y1,y2)=>{g.beginPath();g.moveTo(x+.5,y1);g.lineTo(x+.5,y2);g.stroke()};
+
+  g.fillStyle='#000'; g.font='bold 17px '+F; g.textAlign='left';
+  ['STT','Ngày nhập','Mặt hàng','Số lượng','Đơn giá','Thành Tiền'].forEach((h,i)=>g.fillText(h, X[i]+6, headH/2));
+  hl(0); hl(headH); X.forEach(x=>vl(x,0,headH));
+
+  let y=headH;
+  rows.forEach(r=>{
+    const cy=y+r.h/2;
+    g.fillStyle='#000'; g.font='16px '+F;
+    g.textAlign='right'; g.fillText(String(r.stt), X[1]-6, cy);
+    g.textAlign='left';  g.fillText(r.date, X[1]+6, cy);
+    const top=cy-(r.lines.length-1)*10;
+    r.lines.forEach((ln,k)=>g.fillText(ln, X[2]+6, top+k*20));
+    g.textAlign='right';
+    g.fillText(r.qty, X[4]-6, cy);
+    g.fillText(r.price, X[5]-6, cy);
+    g.fillText(r.amt, X[6]-6, cy);
+    X.forEach(x=>vl(x,y,y+r.h)); hl(y+r.h);
+    y+=r.h;
+  });
+
+  exRows.forEach((er,idx)=>{
+    const cy=y+er.h/2;
+    g.fillStyle='#000'; g.font='16px '+F;
+    g.textAlign='right'; g.fillText(String(rows.length+idx+1), X[1]-6, cy);
+    g.textAlign='left';
+    const top=cy-(er.lines.length-1)*10;
+    er.lines.forEach((ln,k)=>g.fillText(ln, X[1]+6, top+k*20));
+    g.textAlign='right'; g.fillText(er.amt, X[6]-6, cy);
+    [0,X[1],X[5],X[6]].forEach(x=>vl(x,y,y+er.h)); hl(y+er.h);
+    y+=er.h;
+  });
+
+  g.fillStyle='#000'; g.font='bold 17px '+F; g.textAlign='right';
+  g.fillText('Tổng', X[5]-8, y+totH/2);
+  g.fillText(fmtN(s.total), X[6]-6, y+totH/2);
+  [0,X[5],X[6]].forEach(x=>vl(x,y,y+totH)); hl(y+totH);
+  return cv;
+}
+async function settleSheetRefresh(){
+  if(!setSheetState)return;
+  setSheetState.canvas=await drawSettleSheet(setSheetState.s);
+  const im=document.getElementById('setSheetPreview');
+  if(im)im.src=setSheetState.canvas.toDataURL('image/png');
+}
+function showSettleInvoice(id){
+  const s=setList().find(x=>x.id===id);if(!s)return;
+  setSheetState={s,canvas:null};
+  const canShare=!!(navigator.canShare&&navigator.share);
+  openModal('Bảng thanh toán gửi Zalo',`<div class="inv-wrap"><img id="setSheetPreview" alt="Bảng thanh toán" style="width:100%;border:1px solid #dfe3ec;border-radius:8px;background:#fff;min-height:120px;cursor:zoom-in" onclick="settleSheetZoom()"><div class="muted" style="font-size:12px;text-align:center;margin-top:5px">🔍 Chạm vào ảnh để phóng to</div>
+  <div class="actions"><button class="secondary" onclick="showSettle('${esc(s.id)}')">‹ Quay lại</button>${canShare?'<button class="secondary" onclick="settleSheetShare()">📤 Chia sẻ</button>':''}<button onclick="settleSheetDownload()">⬇ Tải ảnh</button></div></div>`);
+  settleSheetRefresh();
+}
+function settleSheetZoom(){if(setSheetState&&setSheetState.canvas)openImgZoom(setSheetState.canvas.toDataURL('image/png'))}
+function settleSheetFileName(){
+  const s=setSheetState.s;
+  return `thanh-toan-nhap-hang-${s.date||today()}.png`;
+}
+function settleSheetDownload(){
+  if(!setSheetState||!setSheetState.canvas)return;
+  const name=settleSheetFileName();
+  setSheetState.canvas.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)},'image/png');
+}
+function settleSheetShare(){
+  if(!setSheetState||!setSheetState.canvas)return;
+  const name=settleSheetFileName();
+  setSheetState.canvas.toBlob(async b=>{const f=new File([b],name,{type:'image/png'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Bảng thanh toán'})}catch(e){}}else settleSheetDownload()},'image/png');
 }
 async function undoSettle(id){
   const s=setList().find(x=>x.id===id);if(!s||!confirm('Hoàn tác đợt thanh toán này? Các đơn nhập sẽ trở lại trạng thái chưa thanh toán.'))return;
