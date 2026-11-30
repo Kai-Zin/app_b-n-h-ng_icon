@@ -149,7 +149,7 @@
 }
 .oprofit{font-size:12px;margin-top:1px;white-space:nowrap;margin-left:0!important}
 .tag.bad{background:#fdecec;color:#d93636}
-#cycleRows .lline,#bonusRows .lline,#busRows .lline{white-space:normal}
+#cycleRows .lline,#bonusRows .lline,#busRows .lline,#purRows .lline,#purRows .lname{white-space:normal}
 #cycleRows a.tag{text-decoration:none;margin-left:4px}
 
 /* Khóa zoom bằng tay cho giống app. Cỡ hiển thị trong mục Dữ liệu dùng CSS zoom riêng nên không bị ảnh hưởng. */
@@ -614,7 +614,7 @@ html body .syncstat{margin-left:auto;background:transparent!important;box-shadow
 </style>
 </head>
 <body><div class="app">
-<div class="topbar"><button id="menuBtn" class="menu-btn" aria-label="Mở menu" aria-expanded="false"><span></span><span></span><span></span></button><span class="tb-brand">🤑 Kiếm được 10 tỷ sẽ nghỉ làm</span><button id="syncStat" type="button" class="syncstat out">☁</button></div><div id="drawerBg" class="drawer-bg hidden"></div><aside id="drawer" class="drawer"><div class="drawer-head">🤑 Kiếm được 10 tỷ sẽ nghỉ làm<small>Làm hết mình, nghỉ hưu thật sớm 😎</small></div><nav class="menu"><button class="active" data-page="dashboard"><span class="mi" style="background:#dbeafe">📊</span>Tổng quan</button><button data-page="orders"><span class="mi" style="background:#ffe8cc">🧾</span>Đơn hàng</button><button data-page="customers"><span class="mi" style="background:#ece3ff">👥</span>Khách hàng</button><button data-page="cycle"><span class="mi" style="background:#d3f4f1">🔄</span>Chu kỳ nhập</button><button data-page="bonus"><span class="mi" style="background:#ffe0ee">💖</span>Các khách YÊU bonus</button><button data-page="buses"><span class="mi" style="background:#dfe6f7">🚚</span>Xe gửi tỉnh</button><button data-page="products"><span class="mi" style="background:#fff1c2">📦</span>Sản phẩm</button><button data-page="expenses"><span class="mi" style="background:#ffdede">💸</span>Chi phí</button><button data-page="reports"><span class="mi" style="background:#d9f5e3">📈</span>Báo cáo</button><button data-page="settings"><span class="mi" style="background:#e5edf5">☁️</span>Dữ liệu</button></nav><div class="drawer-note">💸 Mục tiêu: 10 tỷ rồi tính tiếp!</div></aside>
+<div class="topbar"><button id="menuBtn" class="menu-btn" aria-label="Mở menu" aria-expanded="false"><span></span><span></span><span></span></button><span class="tb-brand">🤑 Kiếm được 10 tỷ sẽ nghỉ làm</span><button id="syncStat" type="button" class="syncstat out">☁</button></div><div id="drawerBg" class="drawer-bg hidden"></div><aside id="drawer" class="drawer"><div class="drawer-head">🤑 Kiếm được 10 tỷ sẽ nghỉ làm<small>Làm hết mình, nghỉ hưu thật sớm 😎</small></div><nav class="menu"><button class="active" data-page="dashboard"><span class="mi" style="background:#dbeafe">📊</span>Tổng quan</button><button data-page="orders"><span class="mi" style="background:#ffe8cc">🧾</span>Đơn hàng</button><button data-page="customers"><span class="mi" style="background:#ece3ff">👥</span>Khách hàng</button><button data-page="cycle"><span class="mi" style="background:#d3f4f1">🔄</span>Chu kỳ nhập</button><button data-page="bonus"><span class="mi" style="background:#ffe0ee">💖</span>Các khách YÊU bonus</button><button data-page="buses"><span class="mi" style="background:#dfe6f7">🚚</span>Xe gửi tỉnh</button><button data-page="purchases"><span class="mi" style="background:#d7f0fb">🏭</span>Nhập hàng - tính tiền</button><button data-page="products"><span class="mi" style="background:#fff1c2">📦</span>Sản phẩm</button><button data-page="expenses"><span class="mi" style="background:#ffdede">💸</span>Chi phí</button><button data-page="reports"><span class="mi" style="background:#d9f5e3">📈</span>Báo cáo</button><button data-page="settings"><span class="mi" style="background:#e5edf5">☁️</span>Dữ liệu</button></nav><div class="drawer-note">💸 Mục tiêu: 10 tỷ rồi tính tiếp!</div></aside>
 <main class="main"><header class="app-topbar"><div class="searchbox">⌕ <input id="globalSearch" placeholder="Tìm kiếm đơn hàng, khách hàng, sản phẩm..."></div><div class="profile-chip"><span class="profile-avatar">M</span><span><strong>Team nghỉ hưu sớm 😎</strong><small>Quản lý bán hàng</small></span></div></header><div class="top"><div><div class="muted" id="today"></div><h1 id="pageTitle">Tổng quan</h1></div><button id="quickAdd">＋ Tạo đơn hàng</button></div><div id="page"></div></main></div>
 <div id="modal" class="modal hidden"><div class="dialog"><div class="dialoghead"><h2 id="modalTitle"></h2><button class="secondary small" id="closeModal">✕</button></div><div id="modalBody"></div></div></div>
 <div id="toast" class="toast hidden" role="status"></div>
@@ -636,10 +636,10 @@ function load(){
   try{
     raw=localStorage.getItem(KEY);
     let d=JSON.parse(raw)||{};
-    for(const k of ['orders','customers','products','expenses','buses'])if(!Array.isArray(d[k]))d[k]=[];
+    for(const k of ['orders','customers','products','expenses','buses','purchases','settlements'])if(!Array.isArray(d[k]))d[k]=[];
     return d;
   }catch{
-    return{orders:[],customers:[],products:[],expenses:[],buses:[]};
+    return{orders:[],customers:[],products:[],expenses:[],buses:[],purchases:[],settlements:[]};
   }
 }
 
@@ -698,10 +698,10 @@ function totals(orders,expenses){let r=orders.reduce((s,o)=>s+revenue(o),0),c=or
 function render(){
   document.getElementById('quickAdd').classList.toggle('hidden',page!=='dashboard');
   document.getElementById('today').textContent=new Date().toLocaleDateString('vi-VN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  document.getElementById('pageTitle').textContent=({dashboard:'Tổng quan',orders:'Đơn hàng',customers:'Khách hàng',cycle:'Chu kỳ nhập hàng',bonus:'Các khách YÊU bonus',buses:'Xe gửi tỉnh',products:'Sản phẩm',expenses:'Chi phí',reports:'Báo cáo',settings:'Dữ liệu'})[page];
+  document.getElementById('pageTitle').textContent=({dashboard:'Tổng quan',orders:'Đơn hàng',customers:'Khách hàng',cycle:'Chu kỳ nhập hàng',bonus:'Các khách YÊU bonus',buses:'Xe gửi tỉnh',purchases:'Nhập hàng - tính tiền',products:'Sản phẩm',expenses:'Chi phí',reports:'Báo cáo',settings:'Dữ liệu'})[page];
   document.querySelectorAll('.menu button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   let el=document.getElementById('page');
-  el.innerHTML=({dashboard:dashboardPage,orders:ordersPage,customers:customersPage,cycle:cyclePage,bonus:bonusPage,buses:busesPage,products:productsPage,expenses:expensesPage,reports:reportsPage,settings:settingsPage})[page]();
+  el.innerHTML=({dashboard:dashboardPage,orders:ordersPage,customers:customersPage,cycle:cyclePage,bonus:bonusPage,buses:busesPage,purchases:purchasesPage,products:productsPage,expenses:expensesPage,reports:reportsPage,settings:settingsPage})[page]();
 }
 
 function metric(label,value,note='',ico='•',tone='blue'){
@@ -1111,6 +1111,218 @@ function busNote(cid){
   if(!bs.length)return '';
   return `<div class="notice" style="margin-top:10px">🚚 Gửi tỉnh qua: ${bs.map(b=>{const t=String(b.phone||'').replace(/[^0-9+]/g,'');return t?`<a href="tel:${t}">${esc(b.name)}</a>`:esc(b.name)}).join(', ')}</div>`;
 }
+/* ===== Nhập hàng - tính tiền: ghi từng đơn nhập theo ngày, sau đó chốt thanh toán một lần cho bên kho ===== */
+function purList(){return db.purchases||(db.purchases=[])}
+function setList(){return db.settlements||(db.settlements=[])}
+const purTotal=p=>Math.round((p.lines||[]).reduce((s,l)=>s+qtyVal(l.qty)*num(l.price),0));
+const purQ=n=>Number(Number(n).toFixed(2)).toLocaleString('vi-VN');
+function purSummary(p){
+  const ls=p.lines||[],top=ls.slice(0,3).map(l=>`${esc(l.name)} ×${purQ(l.qty)}`).join(', ');
+  return top+(ls.length>3?` +${ls.length-3} món`:'');
+}
+async function cloudPush(table,item){
+  if(!ensureCloud())return 'none';
+  if(!(navigator.onLine&&await restoreSession()))return 'offline';
+  return (await pushSingleItem(table,item))?'ok':'fail';
+}
+function cloudWarn(rs){
+  if(rs.includes('fail'))return '⚠️ Đã lưu trên máy nhưng chưa đồng bộ được. Kiểm tra đã tạo bảng purchases và settlements trên Supabase chưa.';
+  if(rs.includes('offline'))return '⚠️ Đã lưu trên máy, chưa đồng bộ vì đang offline hoặc chưa đăng nhập.';
+  return '';
+}
+function setPurFilter(v){window.purFilter=v;render()}
+function purchasesPage(){
+  const f=window.purFilter||'unpaid';
+  const byDate=(a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0);
+  const unpaid=purList().filter(p=>!p.paid).sort(byDate),paid=purList().filter(p=>p.paid).sort((a,b)=>byDate(b,a));
+  const sets=[...setList()].sort((a,b)=>b.date.localeCompare(a.date)||(b._u||0)-(a._u||0));
+  const sum=unpaid.reduce((s,p)=>s+purTotal(p),0);
+  const fb=(k,t,n)=>`<button class="${f===k?'':'secondary'} small" onclick="setPurFilter('${k}')">${t} (${n})</button>`;
+  const row=p=>`<div class="orow" onclick="showPurchase('${esc(p.id)}')"><div class="oic">${p.paid?'✅':'📥'}</div><div class="omid"><div class="lname">${purSummary(p)}</div><div class="lline">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b>${p.note?' · '+esc(p.note):''}</div></div><div class="oright"><div class="oamt">${money(purTotal(p))}</div></div></div>`;
+  const srow=s=>`<div class="orow" onclick="showSettle('${esc(s.id)}')"><div class="oic">🧾</div><div class="omid"><div class="lname">Thanh toán ngày ${dateFmt(s.date)}</div><div class="lline">${(s.purchase_ids||[]).length} đơn nhập · tiền hàng ${money(s.goods_total)}${num(s.extra_total)?' · chi phí thêm '+money(s.extra_total):''}</div></div><div class="oright"><div class="oamt">${money(s.total)}</div></div></div>`;
+  const list=f==='unpaid'?unpaid.map(row):f==='paid'?paid.map(row):sets.map(srow);
+  return `<div class="toolbar"><button onclick="openPurchase()">＋ Nhập hàng</button><button class="secondary" onclick="openSettle()">💰 Tính tiền</button></div>
+  <div class="notice" style="margin:10px 0">Chưa thanh toán: <strong>${unpaid.length} đơn nhập</strong> · <strong>${money(sum)}</strong></div>
+  <div class="toolbar">${fb('unpaid','Chưa thanh toán',unpaid.length)}${fb('paid','Đã thanh toán',paid.length)}${fb('history','Lịch sử trả tiền',sets.length)}</div>
+  <div id="purRows" class="olist">${list.length?list.join(''):`<div class="notice">${f==='unpaid'?'Chưa có đơn nhập nào chưa thanh toán. Bấm “＋ Nhập hàng” để ghi đơn nhập mới.':'Chưa có dữ liệu.'}</div>`}</div>`;
+}
+/* --- Ghi đơn nhập (Chọn sản phẩm -> tự hiện giá, chỉ cần nhập SL) --- */
+let purForm=null;
+function purProdPrice(pr){
+  if(!pr)return 0;
+  if(num(pr.cost)>0)return num(pr.cost); // Lấy Giá vốn trong tab Sản phẩm
+  for(let i=purList().length-1;i>=0;i--){
+    const hit=(purList()[i].lines||[]).find(x=>x.productId===pr.id||String(x.name||'').trim().toLowerCase()===pr.name.trim().toLowerCase());
+    if(hit&&num(hit.price)>0)return num(hit.price);
+  }
+  return num(pr.price);
+}
+function purInitLine(l){
+  if(!l)return {productId:'',name:'',qty:'',price:0,custom:!db.products.length,editPrice:false};
+  const pr=l.productId?product(l.productId):db.products.find(x=>x.name.trim().toLowerCase()===String(l.name||'').trim().toLowerCase());
+  return {productId:pr?pr.id:'',name:l.name||'',qty:l.qty,price:num(l.price),custom:!pr&&!!l.name,editPrice:false};
+}
+function openPurchase(id){
+  const p=id?purList().find(x=>x.id===id):null;
+  if(p&&p.paid){toast('Đơn đã thanh toán. Hãy hoàn tác đợt thanh toán trước khi sửa.',5000);return}
+  purForm={lines:p&&p.lines?.length?p.lines.map(purInitLine):[purInitLine(null)]};
+  openModal(p?'Sửa đơn nhập hàng':'Nhập hàng mới',`
+  <div class="formgrid"><div class="field span2"><label>Ngày nhập</label><input id="pDate" type="date" value="${p?esc(p.date):today()}"></div>
+  <div class="field span2"><label>Hàng nhập</label><div id="purLines"></div><button type="button" class="secondary small" onclick="purAddLine()">＋ Thêm dòng hàng</button></div>
+  <div class="field span2"><label>Ghi chú</label><input id="pNote" placeholder="VD: kho Long Biên, giao sáng" value="${esc(p?(p.note||''):'')}"></div></div>
+  <div class="notice" style="margin:8px 0">Tổng tiền hàng: <strong id="pTot">0 ₫</strong></div>
+  <div class="actions"><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="savePurchase('${p?esc(p.id):''}')">Lưu đơn nhập</button></div>`);
+  purRenderLines();
+}
+function purRenderLines(){
+  const box=G('purLines');if(!box)return;
+  const opts=sel=>`<option value="">-- Chọn sản phẩm --</option>`+db.products.map(pr=>`<option value="${esc(pr.id)}"${pr.id===sel?' selected':''}>${esc(pr.name)} (${money(purProdPrice(pr))}/kg)</option>`).join('')+`<option value="__custom__"${sel==='__custom__'?' selected':''}>✍️ Hàng ngoài danh sách...</option>`;
+  box.innerHTML=purForm.lines.map((l,i)=>{
+    const selVal=l.custom?'__custom__':(l.productId||'');
+    const lineAmt=money(Math.round(qtyVal(l.qty)*num(l.price)));
+    const priceView=(l.custom||l.editPrice)
+      ?`<input id="plp${i}" data-money inputmode="numeric" placeholder="Đơn giá / kg" value="${l.price?fmtMoneyInput(l.price):''}" oninput="purSet(${i},'price',this.value)" style="flex:1.2;min-width:0">`
+      :`<div onclick="purEditPrice(${i})" title="Chạm để sửa giá nếu đợt này đổi giá" style="flex:1.2;min-width:0;cursor:pointer;padding:4px 8px;border-radius:8px;background:#f7f9fc;border:1px dashed #dce2ea"><small class="muted" style="display:block;font-size:11px;line-height:1.2">Đơn giá / kg</small><strong style="font-size:13.5px">${l.productId||l.price?money(l.price):'—'}</strong> <span style="font-size:11px">✏️</span></div>`;
+    return `<div style="border:1px solid #e3e8f2;border-radius:12px;padding:8px;margin-bottom:8px">
+      <div style="display:flex;gap:8px;margin-bottom:6px">
+        <select onchange="purPickProd(${i},this.value)" style="flex:1;min-width:0">${opts(selVal)}</select>
+        <button type="button" class="small danger" onclick="purDelLine(${i})">×</button>
+      </div>
+      ${l.custom?`<div style="margin-bottom:6px"><input id="pln${i}" placeholder="Nhập tên hàng ngoài..." value="${esc(l.name)}" oninput="purSet(${i},'name',this.value)"></div>`:''}
+      <div style="display:flex;gap:8px;align-items:center">
+        <input id="plq${i}" inputmode="decimal" title="Số lượng" placeholder="SL (kg)" value="${esc(l.qty)}" oninput="purSet(${i},'qty',this.value)" style="width:96px;flex:none">
+        ${priceView}
+        <b id="plt${i}" style="flex:1;text-align:right;white-space:nowrap;font-size:14.5px;color:#17243a">${lineAmt}</b>
+      </div>
+    </div>`;
+  }).join('');
+  purTotals();
+}
+function purPickProd(i,val){
+  const curQty=purForm.lines[i]?.qty??'';
+  if(val==='__custom__'){
+    purForm.lines[i]={productId:'',name:'',qty:curQty,price:'',custom:true,editPrice:true};
+    purRenderLines();G('pln'+i)?.focus();
+  }else if(!val){
+    purForm.lines[i]={productId:'',name:'',qty:curQty,price:0,custom:false,editPrice:false};
+    purRenderLines();
+  }else{
+    const pr=product(val);
+    purForm.lines[i]={productId:pr.id,name:pr.name,qty:curQty,price:purProdPrice(pr),custom:false,editPrice:false};
+    purRenderLines();G('plq'+i)?.focus();
+  }
+}
+function purEditPrice(i){if(!purForm.lines[i].productId&&!purForm.lines[i].price)return;purForm.lines[i].editPrice=true;purRenderLines();G('plp'+i)?.focus()}
+function purTotals(){const t=G('pTot');if(t)t.textContent=money(Math.round(purForm.lines.reduce((s,l)=>s+qtyVal(l.qty)*num(l.price),0)))}
+function purSet(i,k,v){purForm.lines[i][k]=v;const e=G('plt'+i);if(e)e.textContent=money(Math.round(qtyVal(purForm.lines[i].qty)*num(purForm.lines[i].price)));purTotals()}
+function purAddLine(){purForm.lines.push(purInitLine(null));purRenderLines()}
+function purDelLine(i){purForm.lines.splice(i,1);if(!purForm.lines.length)purForm.lines.push(purInitLine(null));purRenderLines()}
+async function savePurchase(id){
+  const lines=purForm.lines.filter(l=>String(l.name||'').trim()&&qtyVal(l.qty)>0).map(l=>({productId:l.productId||'',name:String(l.name).trim(),qty:qtyVal(l.qty),price:num(l.price)}));
+  if(!lines.length)return alert('Thêm ít nhất một dòng hàng có tên và số lượng lớn hơn 0');
+  if(moneyTipEl)moneyTipEl.style.display='none';
+  const data={date:G('pDate').value||today(),lines,note:G('pNote').value.trim(),_u:Date.now()};
+  let item=id?purList().find(x=>x.id===id):null;
+  if(item)Object.assign(item,data);else{item={id:uid('NH'),...data,paid:false,settlement_id:null,paid_date:null};purList().push(item)}
+  if(!persist())return;
+  showLoading('Đang lưu đơn nhập...');let r;
+  try{r=await cloudPush('purchases',item)}finally{hideLoading()}
+  closeModal();render();const w=cloudWarn([r]);toast(w||'✅ Đã lưu đơn nhập',w?7000:3500);
+}
+function showPurchase(id){
+  const p=purList().find(x=>x.id===id);if(!p)return;
+  const rows=(p.lines||[]).map(l=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e8ecf5"><div><strong>${esc(l.name)}</strong><div class="muted" style="font-size:12px">${purQ(l.qty)} kg × ${money(l.price)}</div></div><strong>${money(Math.round(qtyVal(l.qty)*num(l.price)))}</strong></div>`).join('');
+  openModal('Đơn nhập hàng',`<div><div style="padding:6px 0">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b> · ${p.paid?`<span class="tag">Đã thanh toán ${p.paid_date?dateFmt(p.paid_date):''}</span>`:'<span class="tag warn">Chưa thanh toán</span>'}</div>${rows}
+  <div style="display:flex;justify-content:space-between;padding:10px 0;font-size:17px"><strong>Tổng tiền hàng</strong><strong>${money(purTotal(p))}</strong></div>${p.note?`<div class="muted">📝 ${esc(p.note)}</div>`:''}</div>
+  <div class="actions">${p.paid?'':`<button class="danger" onclick="delPurchase('${esc(p.id)}')">Xóa</button><button class="secondary" onclick="openPurchase('${esc(p.id)}')">Sửa</button>`}<button onclick="closeModal()">Đóng</button></div>`);
+}
+function delPurchase(id){
+  const p=purList().find(x=>x.id===id);if(!p||p.paid||!confirm('Xóa đơn nhập ngày '+dateFmt(p.date)+'?'))return;
+  db.purchases=purList().filter(x=>x.id!==id);persist();deleteRemoteItem('purchases',id);closeModal();render();toast('🗑 Đã xóa đơn nhập');
+}
+/* --- Tính tiền: chọn các đơn chưa trả + thêm chi phí khác rồi chốt --- */
+let setForm=null;
+function openSettle(){
+  const un=purList().filter(p=>!p.paid).sort((a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0));
+  if(!un.length){toast('Chưa có đơn nhập nào chưa thanh toán',3500);return}
+  setForm={ids:un.map(p=>p.id),sel:new Set(un.map(p=>p.id)),extras:[{name:'',amount:''}]};
+  G('orderPage').innerHTML=`<div class="fp-head"><button type="button" onclick="closeSettle()">‹</button><h2>Tính tiền nhập hàng</h2><button type="button" class="fp-save" onclick="doSettle()">✅ Đã trả</button></div>
+  <div class="fp-body">
+   <div class="sec"><div class="sec-head"><strong>Các đơn chưa thanh toán</strong><button type="button" class="secondary" onclick="setAll()">Chọn / bỏ hết</button></div><div id="setRows"></div></div>
+   <div class="sec"><div class="sec-head"><strong>Chi phí thêm</strong><button type="button" class="secondary" onclick="setAddExtra()">＋ Thêm khoản</button></div><div id="setExtras"></div></div>
+   <div class="sec"><div class="kv"><span>Ngày thanh toán</span><input id="sDate" type="date" value="${today()}"></div><div class="kv"><span>Ghi chú</span><input id="sNote" placeholder="VD: chuyển khoản kho"></div><div id="setSummary"></div></div>
+  </div><div class="fp-foot"><span>Cần thanh toán</span><strong id="sfTotal">0 ₫</strong></div>`;
+  G('orderPage').classList.remove('hidden');document.body.style.overflow='hidden';
+  setRender();
+}
+function closeSettle(){setForm=null;G('orderPage').classList.add('hidden');G('orderPage').innerHTML='';document.body.style.overflow=''}
+function setRender(){
+  const rows=G('setRows');if(!rows)return;
+  rows.innerHTML=setForm.ids.map(id=>{
+    const p=purList().find(x=>x.id===id);if(!p)return '';
+    return `<label style="display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid #eef0f6;margin:0"><input type="checkbox" ${setForm.sel.has(id)?'checked':''} onchange="setTog('${esc(id)}',this.checked)" style="width:22px;height:22px;min-width:22px;padding:0;margin-top:2px;flex:none"><div style="flex:1;min-width:0"><div style="font-weight:700">${purSummary(p)}</div><div class="muted" style="font-size:13px;margin-top:2px">📅 Ngày nhập: <b>${dateFmt(p.date)}</b>${p.note?' · '+esc(p.note):''}</div></div><b style="white-space:nowrap">${money(purTotal(p))}</b></label>`}).join('');
+  G('setExtras').innerHTML=setForm.extras.map((x,i)=>`<div style="display:flex;gap:8px;margin-bottom:8px"><input placeholder="Khoản chi phí (VD: phí bốc xếp)" value="${esc(x.name)}" oninput="setExtraSet(${i},'name',this.value)" style="flex:1.5;min-width:0"><input inputmode="numeric" placeholder="Số tiền" value="${x.amount?fmtMoneyInput(x.amount):''}" oninput="setExtraSet(${i},'amount',this.value)" style="flex:1;min-width:0"><button type="button" class="small danger" onclick="setDelExtra(${i})">×</button></div>`).join('');
+  setSum();
+}
+function setCalc(){
+  const goods=setForm.ids.filter(id=>setForm.sel.has(id)).reduce((s,id)=>s+purTotal(purList().find(x=>x.id===id)||{lines:[]}),0);
+  const extra=setForm.extras.reduce((s,x)=>s+num(x.amount),0);
+  return{goods,extra,total:goods+extra,n:[...setForm.sel].length};
+}
+function setSum(){
+  const c=setCalc(),e=G('setSummary');
+  if(e)e.innerHTML=`<div class="summaryline"><span>Tiền hàng (${c.n} đơn)</span><strong>${money(c.goods)}</strong></div><div class="summaryline"><span>Chi phí thêm</span><strong>+ ${money(c.extra)}</strong></div><div class="summaryline"><strong>Tổng cần thanh toán</strong><strong class="positive" style="margin-left:0">${money(c.total)}</strong></div>`;
+  const t=G('sfTotal');if(t)t.textContent=money(c.total);
+}
+function setTog(id,on){on?setForm.sel.add(id):setForm.sel.delete(id);setSum()}
+function setAll(){const all=setForm.sel.size===setForm.ids.length;setForm.sel=new Set(all?[]:setForm.ids);setRender()}
+function setAddExtra(){setForm.extras.push({name:'',amount:''});setRender()}
+function setDelExtra(i){setForm.extras.splice(i,1);if(!setForm.extras.length)setForm.extras.push({name:'',amount:''});setRender()}
+function setExtraSet(i,k,v){setForm.extras[i][k]=v;setSum()}
+async function doSettle(){
+  const c=setCalc();
+  if(!c.n)return alert('Hãy tick chọn ít nhất một đơn nhập để thanh toán');
+  if(!confirm(`Xác nhận đã thanh toán ${money(c.total)} cho ${c.n} đơn nhập?`))return;
+  const date=G('sDate').value||today(),ids=setForm.ids.filter(id=>setForm.sel.has(id));
+  const extras=setForm.extras.filter(x=>String(x.name||'').trim()||num(x.amount)).map(x=>({name:String(x.name||'').trim()||'Chi phí thêm',amount:num(x.amount)}));
+  const s={id:uid('TT'),date,purchase_ids:ids,extras,goods_total:c.goods,extra_total:c.extra,total:c.total,note:G('sNote').value.trim(),_u:Date.now()};
+  setList().push(s);
+  const ps=ids.map(id=>purList().find(x=>x.id===id)).filter(Boolean);
+  ps.forEach(p=>{p.paid=true;p.settlement_id=s.id;p.paid_date=date;p._u=Date.now()});
+  if(!persist())return;
+  showLoading('Đang lưu thanh toán...');const rs=[];
+  try{rs.push(await cloudPush('settlements',s));for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
+  closeSettle();window.purFilter='history';render();const w=cloudWarn(rs);toast(w||'✅ Đã ghi nhận thanh toán '+money(c.total),w?7000:4000);
+}
+function showSettle(id){
+  const s=setList().find(x=>x.id===id);if(!s)return;
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));
+  const rows=ps.map(p=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e8ecf5"><div><div style="font-weight:600">${purSummary(p)}</div><div class="muted" style="font-size:12px">📅 Ngày nhập: ${dateFmt(p.date)}</div></div><b style="white-space:nowrap">${money(purTotal(p))}</b></div>`).join('');
+  const ex=(s.extras||[]).map(x=>`<div style="display:flex;justify-content:space-between;padding:6px 0"><span>${esc(x.name)}</span><b>+ ${money(x.amount)}</b></div>`).join('');
+  openModal('Đợt thanh toán',`<div><div style="padding:4px 0 8px">📅 Ngày thanh toán: <b>${dateFmt(s.date)}</b></div>${rows||'<div class="muted">Không còn đơn nào trong đợt này.</div>'}
+  ${ex?`<div style="margin-top:8px"><div class="muted" style="font-size:12px">Chi phí thêm</div>${ex}</div>`:''}
+  <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:17px"><strong>Tổng đã thanh toán</strong><strong>${money(s.total)}</strong></div>${s.note?`<div class="muted">📝 ${esc(s.note)}</div>`:''}</div>
+  <div class="actions"><button class="danger" onclick="undoSettle('${esc(s.id)}')">↩ Hoàn tác</button><button onclick="closeModal()">Đóng</button></div>`);
+}
+async function undoSettle(id){
+  const s=setList().find(x=>x.id===id);if(!s||!confirm('Hoàn tác đợt thanh toán này? Các đơn nhập sẽ trở lại trạng thái chưa thanh toán.'))return;
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean);
+  ps.forEach(p=>{p.paid=false;p.settlement_id=null;p.paid_date=null;p._u=Date.now()});
+  db.settlements=setList().filter(x=>x.id!==id);
+  if(!persist())return;
+  showLoading('Đang hoàn tác...');const rs=[];
+  try{await deleteRemoteItem('settlements',id);for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
+  closeModal();window.purFilter='unpaid';render();const w=cloudWarn(rs);toast(w||'↩ Đã hoàn tác thanh toán',w?7000:3500);
+}
+function applyCloudSimple(key,res){
+  if(!res||res.error||!Array.isArray(res.data))return; // chưa tạo bảng hoặc lỗi mạng: giữ dữ liệu trên máy
+  const rows=res.data.map(r=>{const {user_id,updated_at,...rest}=r;return rest});
+  const flag='mysales_'+key+'_migrated',local=db[key]||(db[key]=[]);
+  if(localStorage.getItem(flag)==='1'){db[key]=rows;return}
+  const ids=new Set(rows.map(r=>r.id)),extra=local.filter(x=>!ids.has(x.id));
+  db[key]=[...rows,...extra];
+  (async()=>{let ok=true;for(const x of extra){if(!(await pushSingleItem(key,x)))ok=false}if(ok)try{localStorage.setItem(flag,'1')}catch(e){}})();
+}
 function bonusMonths(){
   const set=new Set(db.orders.filter(o=>o.date).map(o=>o.date.slice(0,7)));set.add(today().slice(0,7));
   return [...set].sort().reverse();
@@ -1498,11 +1710,13 @@ async function pullLightweightStartup() {
   setSync('busy');
   try {
     // 1. Tải song song Orders, Customers, Expenses (toàn bộ là text nên cực nhẹ, chỉ vài KB)
-    const [resO, resC, resE, resB] = await Promise.all([
+    const [resO, resC, resE, resB, resPur, resSet] = await Promise.all([
       cloud.from('orders').select('*').eq('user_id', cloudUser.id),
       cloud.from('customers').select('*').eq('user_id', cloudUser.id),
       cloud.from('expenses').select('*').eq('user_id', cloudUser.id),
-      cloud.from('buses').select('*').eq('user_id', cloudUser.id)
+      cloud.from('buses').select('*').eq('user_id', cloudUser.id),
+      cloud.from('purchases').select('*').eq('user_id', cloudUser.id),
+      cloud.from('settlements').select('*').eq('user_id', cloudUser.id)
     ]);
 
     if(resO.data) {
@@ -1513,6 +1727,8 @@ async function pullLightweightStartup() {
     }
     if(resC.data) db.customers = resC.data;
     applyCloudBuses(resB);
+    applyCloudSimple('purchases',resPur);
+    applyCloudSimple('settlements',resSet);
     if(resE.data) {
       db.expenses = resE.data.map(r => ({
         id: r.id, date: r.date, name: r.name, category: r.category, type: r.type,
@@ -1564,6 +1780,8 @@ async function pushAllFromBackup() {
   for(let o of db.orders) await pushSingleItem('orders', o);
   for(let e of db.expenses) await pushSingleItem('expenses', e);
   for(let b of busList()) await pushSingleItem('buses', b);
+  for(let b of purList()) await pushSingleItem('purchases', b);
+  for(let b of setList()) await pushSingleItem('settlements', b);
 }
 
 /* --- LƯU ĐƠN HÀNG MỚI (CÓ MỜ QUAY VÒNG & ĐỒNG BỘ RIÊNG BẢNG ORDERS) --- */
