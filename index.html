@@ -1113,21 +1113,34 @@ function cloudWarn(rs){
   return '';
 }
 function setPurFilter(v){window.purFilter=v;render()}
-function purchasesPage(){
-  const f=window.purFilter||'unpaid';
-  const byDate=(a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0);
-  const unpaid=purList().filter(p=>!p.paid).sort(byDate),paid=purList().filter(p=>p.paid).sort((a,b)=>byDate(b,a));
-  const sets=[...setList()].sort((a,b)=>b.date.localeCompare(a.date)||(b._u||0)-(a._u||0));
-  const sum=unpaid.reduce((s,p)=>s+purTotal(p),0);
-  const fb=(k,t,n)=>`<button class="${f===k?'':'secondary'} small" onclick="setPurFilter('${k}')">${t} (${n})</button>`;
-  const row=p=>`<div class="orow" onclick="showPurchase('${esc(p.id)}')"><div class="oic">${p.paid?'✅':'📥'}</div><div class="omid"><div class="lname">${purSummary(p)}</div><div class="lline">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b>${p.note?' · '+esc(p.note):''}</div></div><div class="oright"><div class="oamt">${money(purTotal(p))}</div></div></div>`;
-  const srow=s=>`<div class="orow" onclick="showSettle('${esc(s.id)}')"><div class="oic">🧾</div><div class="omid"><div class="lname">Thanh toán ngày ${dateFmt(s.date)}</div><div class="lline">${(s.purchase_ids||[]).length} đơn nhập · tiền hàng ${money(s.goods_total)}${num(s.extra_total)?' · chi phí thêm '+money(s.extra_total):''}</div></div><div class="oright"><div class="oamt">${money(s.total)}</div></div></div>`;
-  const list=f==='unpaid'?unpaid.map(row):f==='paid'?paid.map(row):sets.map(srow);
-  return `<div class="toolbar"><button onclick="openPurchase()">＋ Nhập hàng</button><button class="secondary" onclick="openSettle()">💰 Tính tiền</button></div>
-  <div class="notice" style="margin:10px 0">Chưa thanh toán: <strong>${unpaid.length} đơn nhập</strong> · <strong>${money(sum)}</strong></div>
-  <div class="toolbar">${fb('unpaid','Chưa thanh toán',unpaid.length)}${fb('paid','Đã thanh toán',paid.length)}${fb('history','Lịch sử trả tiền',sets.length)}</div>
-  <div id="purRows" class="olist">${list.length?list.join(''):`<div class="notice">${f==='unpaid'?'Chưa có đơn nhập nào chưa thanh toán. Bấm “＋ Nhập hàng” để ghi đơn nhập mới.':'Chưa có dữ liệu.'}</div>`}</div>`;
+/* Trạng thái đơn nhập: unpaid (chưa thanh toán) -> checking (Đợi mợ check, đã nằm trong 1 đợt tính tiền) -> paid (đã thanh toán). Suy ra từ dữ liệu sẵn có nên không cần đổi bảng Supabase. */
+function purState(p){
+  if(p.paid)return 'paid';
+  const s=p.settlement_id&&setList().find(x=>x.id===p.settlement_id);
+  return s?'checking':'unpaid';
 }
+function setIsChecking(s){
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean);
+  return ps.length>0&&ps.some(p=>!p.paid);
+}
+function purchasesPage(){
+  let f=window.purFilter||'unpaid';if(f==='paid')f='history';
+  const byDate=(a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0);
+  const unpaid=purList().filter(p=>purState(p)==='unpaid').sort(byDate);
+  const sets=[...setList()].sort((a,b)=>b.date.localeCompare(a.date)||(b._u||0)-(a._u||0));
+  const checking=sets.filter(setIsChecking),history=sets.filter(s=>!setIsChecking(s));
+  const sum=unpaid.reduce((s,p)=>s+purTotal(p),0),chkSum=checking.reduce((a,s)=>a+num(s.total),0);
+  const fb=(k,t,n)=>`<button class="${f===k?'':'secondary'} small" onclick="setPurFilter('${k}')">${t} (${n})</button>`;
+  const row=p=>`<div class="orow" onclick="showPurchase('${esc(p.id)}')"><div class="oic">📥</div><div class="omid"><div class="lname">${purSummary(p)}</div><div class="lline">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b>${p.note?' · '+esc(p.note):''}</div></div><div class="oright"><div class="oamt">${money(purTotal(p))}</div></div></div>`;
+  const srow=(s,chk)=>`<div class="orow" onclick="showSettle('${esc(s.id)}')"><div class="oic">${chk?'👀':'🧾'}</div><div class="omid"><div class="lname">${chk?'Đợt tính tiền ngày ':'Thanh toán ngày '}${dateFmt(s.date)}</div><div class="lline">${(s.purchase_ids||[]).length} đơn nhập · tiền hàng ${money(s.goods_total)}${num(s.extra_total)?' · chi phí thêm '+money(s.extra_total):''}${chk?' · <b>Đợi mợ check</b>':''}</div></div><div class="oright"><div class="oamt">${money(s.total)}</div></div></div>`;
+  const list=f==='unpaid'?unpaid.map(row):f==='checking'?checking.map(s=>srow(s,true)):history.map(s=>srow(s,false));
+  const empty=f==='unpaid'?'Chưa có đơn nhập nào chưa thanh toán. Bấm “＋ Nhập hàng” để ghi đơn nhập mới.':f==='checking'?'Chưa có đợt nào Đợi mợ check. Bấm “💰 Tính tiền” để chốt các đơn chưa thanh toán.':'Chưa có lần thanh toán nào.';
+  return `<div class="toolbar"><button onclick="openPurchase()">＋ Nhập hàng</button><button onclick="openSettle()">💰 Tính tiền</button></div>
+  <div class="notice" style="margin:10px 0">Chưa thanh toán: <strong>${unpaid.length} đơn nhập</strong> · <strong>${money(sum)}</strong>${checking.length?`<br>👀 Đợi mợ check: <strong>${checking.length} đợt</strong> · <strong>${money(chkSum)}</strong>`:''}</div>
+  <div class="toolbar">${fb('unpaid','Chưa thanh toán',unpaid.length)}${fb('checking','👀 Đợi mợ check',checking.length)}${fb('history','Lịch sử trả tiền',history.length)}</div>
+  <div id="purRows" class="olist">${list.length?list.join(''):`<div class="notice">${empty}</div>`}</div>`;
+}
+
 /* --- Ghi đơn nhập (Chọn sản phẩm -> tự hiện giá, chỉ cần nhập SL) --- */
 let purForm=null;
 function purProdPrice(pr){
@@ -1146,7 +1159,7 @@ function purInitLine(l){
 }
 function openPurchase(id){
   const p=id?purList().find(x=>x.id===id):null;
-  if(p&&p.paid){toast('Đơn đã thanh toán. Hãy hoàn tác đợt thanh toán trước khi sửa.',5000);return}
+  if(p&&purState(p)!=='unpaid'){toast(purState(p)==='checking'?'Đơn đang Đợi mợ check. Hãy sửa hoặc hủy đợt tính tiền đó trước.':'Đơn đã thanh toán. Hãy hoàn tác đợt thanh toán trước khi sửa.',5000);return}
   purForm={lines:p&&p.lines?.length?p.lines.map(purInitLine):[purInitLine(null)]};
   openModal(p?'Sửa đơn nhập hàng':'Nhập hàng mới',`
   <div class="formgrid"><div class="field span2"><label>Ngày nhập</label><input id="pDate" type="date" value="${p?esc(p.date):today()}"></div>
@@ -1214,25 +1227,28 @@ async function savePurchase(id){
 function showPurchase(id){
   const p=purList().find(x=>x.id===id);if(!p)return;
   const rows=(p.lines||[]).map(l=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e8ecf5"><div><strong>${esc(l.name)}</strong><div class="muted" style="font-size:12px">${purQ(l.qty)} kg × ${money(l.price)}</div></div><strong>${money(Math.round(qtyVal(l.qty)*num(l.price)))}</strong></div>`).join('');
-  openModal('Đơn nhập hàng',`<div><div style="padding:6px 0">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b> · ${p.paid?`<span class="tag">Đã thanh toán ${p.paid_date?dateFmt(p.paid_date):''}</span>`:'<span class="tag warn">Chưa thanh toán</span>'}</div>${rows}
+  openModal('Đơn nhập hàng',`<div><div style="padding:6px 0">📅 <b>Ngày nhập: ${dateFmt(p.date)}</b> · ${purState(p)==='paid'?`<span class="tag">Đã thanh toán ${p.paid_date?dateFmt(p.paid_date):''}</span>`:purState(p)==='checking'?'<span class="tag warn">👀 Đợi mợ check</span>':'<span class="tag warn">Chưa thanh toán</span>'}</div>${rows}
   <div style="display:flex;justify-content:space-between;padding:10px 0;font-size:17px"><strong>Tổng tiền hàng</strong><strong>${money(purTotal(p))}</strong></div>${p.note?`<div class="muted">📝 ${esc(p.note)}</div>`:''}</div>
-  <div class="actions">${p.paid?'':`<button class="danger" onclick="delPurchase('${esc(p.id)}')">Xóa</button><button class="secondary" onclick="openPurchase('${esc(p.id)}')">Sửa</button>`}<button onclick="closeModal()">Đóng</button></div>`);
+  <div class="actions">${purState(p)!=='unpaid'?'':`<button class="danger" onclick="delPurchase('${esc(p.id)}')">Xóa</button><button class="secondary" onclick="openPurchase('${esc(p.id)}')">Sửa</button>`}<button onclick="closeModal()">Đóng</button></div>`);
 }
 function delPurchase(id){
-  const p=purList().find(x=>x.id===id);if(!p||p.paid||!confirm('Xóa đơn nhập ngày '+dateFmt(p.date)+'?'))return;
+  const p=purList().find(x=>x.id===id);if(!p||purState(p)!=='unpaid'||!confirm('Xóa đơn nhập ngày '+dateFmt(p.date)+'?'))return;
   db.purchases=purList().filter(x=>x.id!==id);persist();deleteRemoteItem('purchases',id);closeModal();render();toast('🗑 Đã xóa đơn nhập');
 }
 /* --- Tính tiền: chọn các đơn chưa trả + thêm chi phí khác rồi chốt --- */
 let setForm=null;
-function openSettle(){
-  const un=purList().filter(p=>!p.paid).sort((a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0));
+function openSettle(editId){
+  const ed=editId?setList().find(x=>x.id===editId):null;
+  const keep=new Set(ed?(ed.purchase_ids||[]):[]);
+  const un=purList().filter(p=>purState(p)==='unpaid'||keep.has(p.id)).sort((a,b)=>a.date.localeCompare(b.date)||(a._u||0)-(b._u||0));
   if(!un.length){toast('Chưa có đơn nhập nào chưa thanh toán',3500);return}
-  setForm={ids:un.map(p=>p.id),sel:new Set(un.map(p=>p.id)),extras:[{name:'',amount:''}]};
-  G('orderPage').innerHTML=`<div class="fp-head"><button type="button" onclick="closeSettle()">‹</button><h2>Tính tiền nhập hàng</h2><button type="button" class="fp-save" onclick="doSettle()">✅ Đã trả</button></div>
+  setForm={editId:ed?ed.id:null,ids:un.map(p=>p.id),sel:new Set(ed?un.filter(p=>keep.has(p.id)).map(p=>p.id):un.map(p=>p.id)),
+    extras:ed&&(ed.extras||[]).length?ed.extras.map(x=>({name:x.name,amount:String(x.amount||'')})):[{name:'',amount:''}]};
+  G('orderPage').innerHTML=`<div class="fp-head"><button type="button" onclick="closeSettle()">‹</button><h2>${ed?'Sửa đợt tính tiền':'Tính tiền nhập hàng'}</h2><button type="button" class="fp-save" onclick="doSettle()">👀 Gửi mợ check</button></div>
   <div class="fp-body">
    <div class="sec"><div class="sec-head"><strong>Các đơn chưa thanh toán</strong><button type="button" class="secondary" onclick="setAll()">Chọn / bỏ hết</button></div><div id="setRows"></div></div>
    <div class="sec"><div class="sec-head"><strong>Chi phí thêm</strong><button type="button" class="secondary" onclick="setAddExtra()">＋ Thêm khoản</button></div><div id="setExtras"></div></div>
-   <div class="sec"><div class="kv"><span>Ngày thanh toán</span><input id="sDate" type="date" value="${today()}"></div><div class="kv"><span>Ghi chú</span><input id="sNote" placeholder="VD: chuyển khoản kho"></div><div id="setSummary"></div></div>
+   <div class="sec"><div class="kv"><span>Ngày tính tiền</span><input id="sDate" type="date" value="${ed?esc(ed.date):today()}"></div><div class="kv"><span>Ghi chú</span><input id="sNote" placeholder="VD: chuyển khoản kho" value="${esc(ed?(ed.note||''):'')}"></div><div id="setSummary"></div></div>
   </div><div class="fp-foot"><span>Cần thanh toán</span><strong id="sfTotal">0 ₫</strong></div>`;
   G('orderPage').classList.remove('hidden');document.body.style.overflow='hidden';
   setRender();
@@ -1263,29 +1279,67 @@ function setDelExtra(i){setForm.extras.splice(i,1);if(!setForm.extras.length)set
 function setExtraSet(i,k,v){setForm.extras[i][k]=v;setSum()}
 async function doSettle(){
   const c=setCalc();
-  if(!c.n)return alert('Hãy tick chọn ít nhất một đơn nhập để thanh toán');
-  if(!confirm(`Xác nhận đã thanh toán ${money(c.total)} cho ${c.n} đơn nhập?`))return;
+  if(!c.n)return alert('Hãy tick chọn ít nhất một đơn nhập để tính tiền');
   const date=G('sDate').value||today(),ids=setForm.ids.filter(id=>setForm.sel.has(id));
   const extras=setForm.extras.filter(x=>String(x.name||'').trim()||num(x.amount)).map(x=>({name:String(x.name||'').trim()||'Chi phí thêm',amount:num(x.amount)}));
-  const s={id:uid('TT'),date,purchase_ids:ids,extras,goods_total:c.goods,extra_total:c.extra,total:c.total,note:G('sNote').value.trim(),_u:Date.now()};
-  setList().push(s);
+  const note=G('sNote').value.trim(),now=Date.now(),ed=setForm.editId?setList().find(x=>x.id===setForm.editId):null;
+  let s;const released=[];
+  if(ed){
+    (ed.purchase_ids||[]).filter(i=>!ids.includes(i)).forEach(i=>{const p=purList().find(x=>x.id===i);if(p){p.settlement_id=null;p.paid=false;p.paid_date=null;p._u=now;released.push(p)}});
+    Object.assign(ed,{date,purchase_ids:ids,extras,goods_total:c.goods,extra_total:c.extra,total:c.total,note,_u:now});s=ed;
+  }else{
+    s={id:uid('TT'),date,purchase_ids:ids,extras,goods_total:c.goods,extra_total:c.extra,total:c.total,note,_u:now};setList().push(s);
+  }
   const ps=ids.map(id=>purList().find(x=>x.id===id)).filter(Boolean);
-  ps.forEach(p=>{p.paid=true;p.settlement_id=s.id;p.paid_date=date;p._u=Date.now()});
+  // Chưa thanh toán thật: chỉ gắn vào đợt này và chờ kiểm tra (Đợi mợ check)
+  ps.forEach(p=>{p.paid=false;p.settlement_id=s.id;p.paid_date=null;p._u=now});
   if(!persist())return;
-  showLoading('Đang lưu thanh toán...');const rs=[];
-  try{rs.push(await cloudPush('settlements',s));for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
-  closeSettle();window.purFilter='history';render();
-  const w=cloudWarn(rs);toast(w||'✅ Đã ghi nhận thanh toán '+money(c.total),w?7000:4000);
+  showLoading('Đang lưu...');const rs=[];
+  try{rs.push(await cloudPush('settlements',s));for(const p of [...ps,...released])rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
+  closeSettle();window.purFilter='checking';render();
+  const w=cloudWarn(rs);toast(w||(ed?'✅ Đã cập nhật đợt đang Đợi mợ check':'👀 Đã chuyển sang Đợi mợ check: '+money(c.total)),w?7000:4000);
 }
 function showSettle(id){
   const s=setList().find(x=>x.id===id);if(!s)return;
+  const chk=setIsChecking(s),q=esc(s.id);
   const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));
   const rows=ps.map(p=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #e8ecf5"><div><div style="font-weight:600">${purSummary(p)}</div><div class="muted" style="font-size:12px">📅 Ngày nhập: ${dateFmt(p.date)}</div></div><b style="white-space:nowrap">${money(purTotal(p))}</b></div>`).join('');
   const ex=(s.extras||[]).map(x=>`<div style="display:flex;justify-content:space-between;padding:6px 0"><span>${esc(x.name)}</span><b>+ ${money(x.amount)}</b></div>`).join('');
-  openModal('Đợt thanh toán',`<div><div style="padding:4px 0 8px">📅 Ngày thanh toán: <b>${dateFmt(s.date)}</b></div>${rows||'<div class="muted">Không còn đơn nào trong đợt này.</div>'}
+  const head=chk?`<span class="tag warn">👀 Đợi mợ check</span> · 📅 Ngày tính tiền: <b>${dateFmt(s.date)}</b>`:`📅 Ngày thanh toán: <b>${dateFmt(s.date)}</b>`;
+  const foot=chk
+    ?`<button style="width:100%;margin:8px 0 2px" onclick="payConfirm('${q}')">✅ Xác nhận đã thanh toán</button><div class="actions"><button class="danger" onclick="undoSettle('${q}')">Hủy đợt</button><button class="secondary" onclick="closeModal();openSettle('${q}')">✏️ Sửa</button><button class="secondary" onclick="showSettleInvoice('${q}')">📊 Xem / xuất ảnh</button></div>`
+    :`<div class="actions"><button class="danger" onclick="undoPaid('${q}')">↩ Hoàn tác</button><button class="secondary" onclick="showSettleInvoice('${q}')">📊 Xuất bảng</button><button onclick="closeModal()">Đóng</button></div>`;
+  openModal(chk?'Đợt tính tiền':'Đợt thanh toán',`<div><div style="padding:4px 0 8px">${head}</div>${rows||'<div class="muted">Không còn đơn nào trong đợt này.</div>'}
   ${ex?`<div style="margin-top:8px"><div class="muted" style="font-size:12px">Chi phí thêm</div>${ex}</div>`:''}
-  <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:17px"><strong>Tổng đã thanh toán</strong><strong>${money(s.total)}</strong></div>${s.note?`<div class="muted">📝 ${esc(s.note)}</div>`:''}</div>
-  <div class="actions"><button class="danger" onclick="undoSettle('${esc(s.id)}')">↩ Hoàn tác</button><button class="secondary" onclick="showSettleInvoice('${esc(s.id)}')">📊 Xuất bảng</button><button onclick="closeModal()">Đóng</button></div>`);
+  <div style="display:flex;justify-content:space-between;padding:12px 0;font-size:17px"><strong>${chk?'Tổng cần thanh toán':'Tổng đã thanh toán'}</strong><strong>${money(s.total)}</strong></div>${s.note?`<div class="muted">📝 ${esc(s.note)}</div>`:''}</div>${foot}`);
+}
+/* Sau khi mợ check OK: xác nhận thanh toán -> chuyển vào Lịch sử trả tiền */
+function payConfirm(id){
+  const s=setList().find(x=>x.id===id);if(!s)return;
+  openModal('Xác nhận thanh toán',`<div style="padding:4px 0 10px">Xác nhận đã thanh toán <b>${money(s.total)}</b> cho <b>${(s.purchase_ids||[]).length} đơn nhập</b>?</div>
+  <div class="field"><label>Ngày thanh toán</label><input id="pcDate" type="date" value="${today()}"></div>
+  <div class="actions"><button class="secondary" onclick="showSettle('${esc(id)}')">‹ Quay lại</button><button onclick="doPay('${esc(id)}')">✅ Xác nhận đã thanh toán</button></div>`);
+}
+async function doPay(id){
+  const s=setList().find(x=>x.id===id);if(!s)return;
+  const date=G('pcDate')?.value||today(),now=Date.now();
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean);
+  s.date=date;s._u=now;
+  ps.forEach(p=>{p.paid=true;p.settlement_id=s.id;p.paid_date=date;p._u=now});
+  if(!persist())return;
+  showLoading('Đang lưu thanh toán...');const rs=[];
+  try{rs.push(await cloudPush('settlements',s));for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
+  closeModal();window.purFilter='history';render();
+  const w=cloudWarn(rs);toast(w||'✅ Đã ghi nhận thanh toán '+money(s.total),w?7000:4000);
+}
+async function undoPaid(id){
+  const s=setList().find(x=>x.id===id);if(!s||!confirm('Hoàn tác xác nhận thanh toán? Đợt này sẽ quay lại trạng thái Đợi mợ check.'))return;
+  const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean),now=Date.now();
+  ps.forEach(p=>{p.paid=false;p.paid_date=null;p._u=now});s._u=now;
+  if(!persist())return;
+  showLoading('Đang hoàn tác...');const rs=[];
+  try{rs.push(await cloudPush('settlements',s));for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
+  closeModal();window.purFilter='checking';render();const w=cloudWarn(rs);toast(w||'↩ Đã đưa về Đợi mợ check',w?7000:3500);
 }
 
 /* ===== Bảng thanh toán tiền hàng dạng ảnh (làm giống cơ chế drawInvoice / showInvoice) ===== */
@@ -1407,14 +1461,14 @@ function settleSheetShare(){
     if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Bảng thanh toán'})}catch(e){}}else settleSheetDownload()},'image/png');
 }
 async function undoSettle(id){
-  const s=setList().find(x=>x.id===id);if(!s||!confirm('Hoàn tác đợt thanh toán này? Các đơn nhập sẽ trở lại trạng thái chưa thanh toán.'))return;
+  const s=setList().find(x=>x.id===id);if(!s||!confirm('Hủy đợt tính tiền này? Các đơn nhập sẽ trở lại trạng thái Chưa thanh toán.'))return;
   const ps=(s.purchase_ids||[]).map(i=>purList().find(x=>x.id===i)).filter(Boolean);
   ps.forEach(p=>{p.paid=false;p.settlement_id=null;p.paid_date=null;p._u=Date.now()});
   db.settlements=setList().filter(x=>x.id!==id);
   if(!persist())return;
   showLoading('Đang hoàn tác...');const rs=[];
   try{await deleteRemoteItem('settlements',id);for(const p of ps)rs.push(await cloudPush('purchases',p))}finally{hideLoading()}
-  closeModal();window.purFilter='unpaid';render();const w=cloudWarn(rs);toast(w||'↩ Đã hoàn tác thanh toán',w?7000:3500);
+  closeModal();window.purFilter='unpaid';render();const w=cloudWarn(rs);toast(w||'↩ Đã hủy đợt, các đơn về Chưa thanh toán',w?7000:3500);
 }
 function applyCloudSimple(key,res){
   if(!res||res.error||!Array.isArray(res.data))return; // chưa tạo bảng hoặc lỗi mạng: giữ dữ liệu trên máy
