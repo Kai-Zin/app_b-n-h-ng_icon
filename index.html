@@ -623,6 +623,8 @@ html body .syncstat{margin-left:auto;background:transparent!important;box-shadow
 .cust-trig{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:6px 0;cursor:pointer;font-size:16px;font-weight:700;color:var(--ink)}
 .cust-trig span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cust-trig .caret{color:#3478ee;font-size:13px;font-weight:700;flex:none;background:#edf4ff;padding:4px 9px;border-radius:8px}
+.caddr{color:#8b97ad;font-weight:400;font-size:.84em;margin-left:7px}
+.order-row .ocus{white-space:normal;line-height:1.3}
 </style>
 </head>
 <body><div class="app">
@@ -694,6 +696,8 @@ document.addEventListener('focusout',e=>{
 addEventListener('scroll',()=>{const a=document.activeElement;if(isMoneyEl(a))showMoneyTip(a)},true);
 
 
+const custAddr=c=>c?[c.area,c.address].filter(Boolean).join(' · '):'';
+const custTag=c=>{const a=custAddr(c);return a?`<span class="caddr">${esc(a)}</span>`:''};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today=()=>new Date().toLocaleDateString('sv-SE');
 const dateFmt=d=>d?new Date(d+'T00:00:00').toLocaleDateString('vi-VN'):'—';
@@ -817,8 +821,8 @@ function dashboardPage(){
   <button class="secondary full-btn" onclick="page='reports';render()">Xem báo cáo chi tiết →</button></div></details>
   <details class="fold d-chart" open><summary>📊 Biểu đồ 7 ngày gần đây</summary><div class="fold-body">${analyticsChart(days,rp,true)}</div></details>
   <details class="fold d-stat" open><summary>📋 Thống kê</summary><div class="fold-body"><div class="tablewrap"><table class="stat-table"><thead><tr><th>--</th><th>Doanh thu</th><th>Lợi nhuận</th></tr></thead><tbody>${srow('Hôm nay',0)}${srow('7 ngày',6)}${srow('30 ngày',29)}</tbody></table></div></div></details>
-  <details class="fold d-recent" open><summary>🧾 Đơn hàng gần đây</summary><div class="fold-body">${recent.length?`<div class="tablewrap"><table><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Doanh thu</th><th>Lợi nhuận</th></tr></thead><tbody>${recent.map(o=>`<tr><td>${dateFmt(o.date)}</td><td><strong>${esc(customer(o.customerId)?.name||'Khách lẻ')}</strong></td><td>${money(revenue(o))}</td><td class="${orderProfit(o)<0?'negative':'positive'}">${money(orderProfit(o))}</td></tr>`).join('')}</tbody></table></div><button class="link-btn" onclick="page='orders';render()">Xem tất cả →</button>`:'<div class="empty">Chưa có đơn hàng. Hãy tạo đơn đầu tiên.</div>'}</div></details>
-  <details class="fold d-care" open><summary>📞 Khách chuẩn bị & đã trễ${overdue.length?` (${overdue.length})`:''}</summary><div class="fold-body">${overdue.length?overdue.slice(0,8).map(x=>{const tel=String(x.c.phone||'').replace(/[^0-9+]/g,'');const tg=x.st==='late'?`<span class="tag bad">Trễ ${-x.left} ngày</span>`:x.st==='soon'?`<span class="tag warn">${x.left===0?'Hôm nay':'Còn '+x.left+' ngày'}</span>`:`<span class="tag warn">${x.since} ngày chưa mua</span>`;return `<div class="customerbox"><div><strong>${esc(x.c.name)}</strong><div class="muted">${esc(x.c.area||x.c.address||'Chưa có địa chỉ')}</div></div><div style="display:flex;gap:6px;align-items:center">${tg}${tel?`<a class="tag" href="tel:${tel}" style="text-decoration:none">📞</a>`:''}</div></div>`}).join('')+(overdue.length>8?`<button class="secondary small" style="margin-top:8px;width:100%" onclick="goCycle()">Xem tất cả ${overdue.length} khách</button>`:`<button class="secondary small" style="margin-top:8px;width:100%" onclick="goCycle()">Xem chu kỳ nhập hàng</button>`):'<div class="empty">Chưa có khách nào sắp hết hàng hoặc trễ hạn.</div>'}</div></details>
+  <details class="fold d-recent" open><summary>🧾 Đơn hàng gần đây</summary><div class="fold-body">${recent.length?`<div class="tablewrap"><table><thead><tr><th>Ngày</th><th>Khách hàng</th><th>Doanh thu</th><th>Lợi nhuận</th></tr></thead><tbody>${recent.map(o=>`<tr><td>${dateFmt(o.date)}</td><td><strong>${esc(customer(o.customerId)?.name||'Khách lẻ')}</strong>${custTag(customer(o.customerId))}</td><td>${money(revenue(o))}</td><td class="${orderProfit(o)<0?'negative':'positive'}">${money(orderProfit(o))}</td></tr>`).join('')}</tbody></table></div><button class="link-btn" onclick="page='orders';render()">Xem tất cả →</button>`:'<div class="empty">Chưa có đơn hàng. Hãy tạo đơn đầu tiên.</div>'}</div></details>
+  <details class="fold d-care" open><summary>📞 Khách chuẩn bị & đã trễ${overdue.length?` (${overdue.length})`:''}</summary><div class="fold-body">${overdue.length?overdue.slice(0,8).map(x=>{const tel=String(x.c.phone||'').replace(/[^0-9+]/g,'');const tg=x.st==='late'?`<span class="tag bad">Trễ ${-x.left} ngày</span>`:x.st==='soon'?`<span class="tag warn">${x.left===0?'Hôm nay':'Còn '+x.left+' ngày'}</span>`:`<span class="tag warn">${x.since} ngày chưa mua</span>`;return `<div class="customerbox"><div><strong>${esc(x.c.name)}</strong>${custTag(x.c)||'<span class="caddr">Chưa có địa chỉ</span>'}</div><div style="display:flex;gap:6px;align-items:center">${tg}${tel?`<a class="tag" href="tel:${tel}" style="text-decoration:none">📞</a>`:''}</div></div>`}).join('')+(overdue.length>8?`<button class="secondary small" style="margin-top:8px;width:100%" onclick="goCycle()">Xem tất cả ${overdue.length} khách</button>`:`<button class="secondary small" style="margin-top:8px;width:100%" onclick="goCycle()">Xem chu kỳ nhập hàng</button>`):'<div class="empty">Chưa có khách nào sắp hết hàng hoặc trễ hạn.</div>'}</div></details>
   </div>`;
 }
 
@@ -828,8 +832,8 @@ function ordersPage(){
 }
 
 function orderRow(o){
-  let c=customer(o.customerId)?.name||'Khách lẻ';
-  return `<div class="orow order-row" tabindex="0" role="button" onclick="showOrderDetail('${esc(o.id)}')" data-search="${esc((c+' '+o.id+' '+o.lines.map(l=>l.name).join(' ')).toLowerCase())}"><div class="oic">🧾</div><div class="omid"><div class="ocus">${esc(c)}</div><div class="ocode">${esc(o.id)}</div></div><div class="oright"><div class="odate">${dateFmt(o.date)}</div><div class="oamt">${money(revenue(o))}</div><div class="oprofit ${orderProfit(o)<0?'negative':'positive'}">Lãi ${money(orderProfit(o))}</div></div></div>`;
+  const cu=customer(o.customerId);let c=cu?.name||'Khách lẻ';
+  return `<div class="orow order-row" tabindex="0" role="button" onclick="showOrderDetail('${esc(o.id)}')" data-search="${esc((c+' '+custAddr(cu)+' '+o.id+' '+o.lines.map(l=>l.name).join(' ')).toLowerCase())}"><div class="oic">🧾</div><div class="omid"><div class="ocus">${esc(c)}${custTag(cu)}</div><div class="ocode">${esc(o.id)}</div></div><div class="oright"><div class="odate">${dateFmt(o.date)}</div><div class="oamt">${money(revenue(o))}</div><div class="oprofit ${orderProfit(o)<0?'negative':'positive'}">Lãi ${money(orderProfit(o))}</div></div></div>`;
 }
 
 function showOrderDetail(id){
@@ -1084,7 +1088,7 @@ function cyclePage(){
   <div id="cycleRows" class="olist">${rows.length?rows.map(x=>{
     const tel=String(x.c.phone||'').replace(/[^0-9+]/g,'');
     const hide=filt==='hidden';
-    return `<div class="orow"><div class="oic">${hide?'🚫':x.st==='late'?'🔴':x.st==='soon'?'🟠':x.st==='ok'?'🟢':'⚪'}</div><div class="omid"><div class="lname">${esc(x.c.name)}</div>
+    return `<div class="orow"><div class="oic">${hide?'🚫':x.st==='late'?'🔴':x.st==='soon'?'🟠':x.st==='ok'?'🟢':'⚪'}</div><div class="omid"><div class="lname">${esc(x.c.name)}${custTag(x.c)}</div>
     <div class="lline">🛒 Lần nhập gần nhất ${dateFmt(x.last)} (${x.since} ngày trước): ${itemTxt(x)||'—'}</div>
     ${!hide&&x.byQty?`<div class="lline">📦 ${prodTxt(x)}</div>`:''}
     ${hide?'':`<div class="lline">${x.left===null?'Cần thêm 1 lần nhập nữa để dự báo':`🔄 Dự kiến hết hàng ${x.next.toLocaleDateString('vi-VN')}${x.cycle!==null?` · chu kỳ ~${x.cycle} ngày`:''}`}</div>`}
@@ -1503,7 +1507,7 @@ function bonusPage(){
     <select onchange="setBonusMonth(this.value)" style="flex:1">${ms.map(m=>`<option value="${m}" ${m===cur?'selected':''}>${label(m)}</option>`).join('')}<option value="all" ${cur==='all'?'selected':''}>Tất cả các tháng</option></select>
     <button class="secondary small" onclick="shiftBonusMonth(-1)">›</button></div>
   <div class="notice" style="margin:10px 0"><strong>${label(cur)}</strong>: lãi <strong class="${tp<0?'negative':'positive'}" style="margin-left:0">${money(tp)}</strong> · doanh thu ${money(tr)} · ${to} đơn · ${rows.length} khách</div>
-  <div id="bonusRows" class="olist">${rows.length?rows.map((e,i)=>`<div class="orow"><div class="oic">${i<3&&e.profit>0?medal[i]:i+1}</div><div class="omid"><div class="lname">${esc(e.name)}</div><div class="lline">${e.orders} đơn · doanh thu ${money(e.revenue)}${e.revenue>0?` · lãi ${Math.round(e.profit/e.revenue*1000)/10}%`:''}</div></div><div class="oright"><div class="oamt"><span class="${e.profit<0?'negative':'positive'}" style="margin-left:0">${money(e.profit)}</span></div></div></div>`).join(''):'<div class="notice">Chưa có đơn hàng nào trong khoảng này.</div>'}</div>`;
+  <div id="bonusRows" class="olist">${rows.length?rows.map((e,i)=>`<div class="orow"><div class="oic">${i<3&&e.profit>0?medal[i]:i+1}</div><div class="omid"><div class="lname">${esc(e.name)}${custTag(customer(e.id))}</div><div class="lline">${e.orders} đơn · doanh thu ${money(e.revenue)}${e.revenue>0?` · lãi ${Math.round(e.profit/e.revenue*1000)/10}%`:''}</div></div><div class="oright"><div class="oamt"><span class="${e.profit<0?'negative':'positive'}" style="margin-left:0">${money(e.profit)}</span></div></div></div>`).join(''):'<div class="notice">Chưa có đơn hàng nào trong khoảng này.</div>'}</div>`;
 }
 function setCustomerFilter(v){window.customerFilter=v;render()}
 
@@ -1673,7 +1677,7 @@ async function updateProduct(id){
 
 // 3. CHI PHÍ
 function openExpense(){
-  openModal('Ghi nhận chi phí',`<div class="formgrid"><div class="field"><label>Ngày *</label><input id="eDate" type="date" value="${today()}"></div><div class="field"><label>Tên khoản chi *</label><input id="eName" placeholder="Facebook Ads, vận chuyển, đóng gói..."></div><div class="field"><label>Loại chi phí</label><select id="eType"><option value="ads">Chi phí quảng cáo</option><option value="other" selected>Chi phí khác</option></select></div><div class="field"><label>Nhóm chi phí</label><select id="eCat"><option>Vận chuyển</option><option>Đóng gói</option><option>Quảng cáo</option><option>Đi lại</option><option>Khác</option></select></div><div class="field"><label>Số tiền (đ) *</label><input id="eAmount" type="text" inputmode="numeric" autocomplete="off"></div><div class="field"><label>Gắn với đơn hàng</label><select id="eOrder"><option value="">Chi phí chung</option>${db.orders.map(o=>`<option value="${o.id}">${o.id} · ${esc(customer(o.customerId)?.name||'Khách lẻ')}</option>`).join('')}</select></div><div class="field"><label>Ghi chú</label><input id="eNote"></div></div><div class="actions"><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveExpense()">Lưu chi phí</button></div>`);
+  openModal('Ghi nhận chi phí',`<div class="formgrid"><div class="field"><label>Ngày *</label><input id="eDate" type="date" value="${today()}"></div><div class="field"><label>Tên khoản chi *</label><input id="eName" placeholder="Facebook Ads, vận chuyển, đóng gói..."></div><div class="field"><label>Loại chi phí</label><select id="eType"><option value="ads">Chi phí quảng cáo</option><option value="other" selected>Chi phí khác</option></select></div><div class="field"><label>Nhóm chi phí</label><select id="eCat"><option>Vận chuyển</option><option>Đóng gói</option><option>Quảng cáo</option><option>Đi lại</option><option>Khác</option></select></div><div class="field"><label>Số tiền (đ) *</label><input id="eAmount" type="text" inputmode="numeric" autocomplete="off"></div><div class="field"><label>Gắn với đơn hàng</label><select id="eOrder"><option value="">Chi phí chung</option>${db.orders.map(o=>`<option value="${o.id}">${o.id} · ${esc(customer(o.customerId)?.name||'Khách lẻ')}${custAddr(customer(o.customerId))?' ('+esc(custAddr(customer(o.customerId)))+')':''}</option>`).join('')}</select></div><div class="field"><label>Ghi chú</label><input id="eNote"></div></div><div class="actions"><button class="secondary" onclick="closeModal()">Hủy</button><button onclick="saveExpense()">Lưu chi phí</button></div>`);
 }
 
 async function saveExpense(){
@@ -2086,7 +2090,7 @@ function showCustPrices(id){
     const sub=d===null?'Sản phẩm ngoài danh sách':d===0?'Bằng giá chung':`${d>0?'+':''}${d}% so với giá chung ${money(list)}`;
     return `<div style="display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #e8ecf5"><div><strong>${esc(e.name)}</strong><div class="muted" style="font-size:12px">Mua gần nhất ${dateFmt(e.date)}</div></div><div style="text-align:right"><strong>${money(e.price)}</strong><div style="font-size:12px"><span class="${d===null||d===0?'muted':d<0?'negative':'positive'}" style="margin-left:0">${sub}</span></div></div></div>`;
   }).join('');
-  openModal('Bảng giá: '+esc(c.name),`<div>${rows||'<div class="notice">Khách này chưa có đơn nào để nhớ giá.</div>'}</div><div class="muted" style="font-size:12px;margin-top:8px">Đây là giá của lần mua gần nhất. Khi tạo đơn mới cho khách này, app tự điền các giá này (bạn vẫn sửa được).</div><div class="actions"><button class="secondary" onclick="editCustomer('${esc(id)}')">‹ Quay lại</button><button onclick="closeModal()">Đóng</button></div>`);
+  openModal('Bảng giá: '+esc(c.name),`${custAddr(c)?`<div class="muted" style="margin:-4px 0 8px">📍 ${esc(custAddr(c))}</div>`:''}<div>${rows||'<div class="notice">Khách này chưa có đơn nào để nhớ giá.</div>'}</div><div class="muted" style="font-size:12px;margin-top:8px">Đây là giá của lần mua gần nhất. Khi tạo đơn mới cho khách này, app tự điền các giá này (bạn vẫn sửa được).</div><div class="actions"><button class="secondary" onclick="editCustomer('${esc(id)}')">‹ Quay lại</button><button onclick="closeModal()">Đóng</button></div>`);
 }
 function ocShow(){
   const cid=G('oCustomer')?.value||'';
