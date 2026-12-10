@@ -1687,28 +1687,32 @@ function cyclePage(){
   const rows=filt==='hidden'?hiddenList:all.filter(x=>filt==='need'?(x.st==='late'||x.st==='soon'):filt==='all'?true:x.st===filt)
     .sort((a,b)=>(a.left??9999)-(b.left??9999));
   const fb=(k,t)=>`<button class="${filt===k?'':'secondary'} small" onclick="setCycleFilter('${k}')">${t} (${cnt(k)})</button>`;
-  const when=n=>n<0?`trễ ${-n} ngày`:n===0?'hết hôm nay':`còn ${n} ngày`;
-  const q=n=>Number(n.toFixed(1)).toLocaleString('vi-VN');
+  const q=n=>Number((Math.round(n*10)/10).toFixed(1)).toLocaleString('vi-VN');
   const tagOf=x=>filt==='hidden'?`<span class="tag">Đã bỏ theo dõi</span>`:x.st==='late'?`<span class="tag bad">Trễ ${-x.left} ngày, gọi ngay</span>`
     :x.st==='soon'?`<span class="tag warn">${x.left===0?'Hôm nay đến hạn':'Còn '+x.left+' ngày là hết'}</span>`
     :x.st==='ok'?`<span class="tag">Còn ${x.left} ngày</span>`
     :`<span class="tag warn">Mới 1 lần nhập</span>`;
-  const itemTxt=x=>{
-    const top=[...x.items].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([n,v])=>`${esc(n)} ×${Number(v.toFixed(2))}`).join(', ');
-    return top+(x.items.length>3?` +${x.items.length-3} món`:'');
+  const needTxt=x=>{
+    let list=[];
+    if(x.byQty){
+      const due=x.shown.filter(p=>p.left!==null&&p.left<=prepDays());
+      const src=due.length?due:x.shown;
+      list=src.map(p=>[p.name,p.qty]);
+    }else{
+      list=[...x.items].sort((a,b)=>b[1]-a[1]);
+    }
+    if(!list.length)return '—';
+    const top=list.slice(0,3).map(([n,v])=>`${esc(n)} · ~${q(v)} kg`).join(', ');
+    return top+(list.length>3?` (+${list.length-3} món)`:'');
   };
-  const prodTxt=x=>x.shown.slice(0,3).map(p=>`${esc(p.name)} (${when(p.left)}, thường lấy ~${q(p.qty)})`).join('; ');
   return `${prepSection(true)}<div class="toolbar">${fb('need','🔔 Cần chuẩn bị')}${fb('late','Trễ hạn')}${fb('ok','Còn hàng')}${fb('new','Chưa đủ dữ liệu')}${fb('all','Tất cả')}${hiddenList.length||filt==='hidden'?fb('hidden','🚫 Đã bỏ theo dõi'):''}</div>
   <div id="cycleRows" class="olist">${rows.length?rows.map(x=>{
     const tel=String(x.c.phone||'').replace(/[^0-9+]/g,'');
     const hide=filt==='hidden';
-    return `<div class="orow"><div class="oic">${hide?'🚫':x.st==='late'?'🔴':x.st==='soon'?'🟠':x.st==='ok'?'🟢':'⚪'}</div><div class="omid"><div class="lname">${esc(x.c.name)}${custTag(x.c)}</div>
-    <div class="lline">🛒 Lần nhập gần nhất ${dateFmt(x.last)} (${x.since} ngày trước): ${itemTxt(x)||'—'}</div>
-    ${!hide&&x.byQty?`<div class="lline">📦 ${prodTxt(x)}</div>`:''}
-    ${hide?'':`<div class="lline">${x.left===null?'Cần thêm 1 lần nhập nữa để dự báo':`🔄 Dự kiến hết hàng ${x.next.toLocaleDateString('vi-VN')}${x.cycle!==null?` · chu kỳ ~${x.cycle} ngày`:''}`}</div>`}
-    <div class="lmeta">${tagOf(x)} ${tel?`<a class="tag" href="tel:${tel}" onclick="event.stopPropagation()">📞 Gọi ${esc(x.c.phone)}</a>`:''}
-    ${hide?`<button class="secondary small" onclick="cycShow('${esc(x.c.id)}')">↩ Theo dõi lại</button>`:`<button class="secondary small" onclick="cycHide('${esc(x.c.id)}')">🚫 Bỏ theo dõi</button>`}</div></div></div>`}).join(''):'<div class="notice">Chưa có khách nào ở nhóm này.</div>'}</div>
-  <div class="notice" style="margin-top:12px">Dự báo theo từng sản phẩm: lượng khách đã lấy chia cho số ngày đến lần lấy kế tiếp ra mức dùng mỗi ngày (lấy tối đa 5 lần gần nhất). Lượng của lần nhập gần nhất chia mức dùng ra số ngày hàng đủ dùng. Khách lấy nhiều hơn thường lệ sẽ được báo hết muộn hơn, lấy ít hơn thì báo sớm hơn. Món khách đã lâu không lấy (trễ quá gấp đôi số ngày đủ dùng, tối thiểu 7 ngày) được bỏ qua để không báo oan khi khách vẫn đặt các món khác. Sản phẩm mới mua 1 lần chưa dự báo được, khi đó app tính tạm theo chu kỳ ngày. Khách bạn bấm "Bỏ theo dõi" sẽ biến mất khỏi danh sách và trang chủ (chỉ trên máy này), và tự quay lại nếu khách có đơn mới.</div>`;
+    return `<div class="orow" onclick="showCustPrep('${esc(x.c.id)}')" style="cursor:pointer"><div class="oic">${hide?'🚫':x.st==='late'?'🔴':x.st==='soon'?'🟠':x.st==='ok'?'🟢':'⚪'}</div><div class="omid"><div class="lname">${esc(x.c.name)}${custTag(x.c)}</div>
+    <div class="lline">📦 Cần nhập: ${needTxt(x)}</div>
+    <div class="lmeta" style="margin-top:6px">${tagOf(x)} ${tel?`<a class="tag" href="tel:${tel}" onclick="event.stopPropagation()">📞 Gọi ${esc(x.c.phone)}</a>`:''}
+    ${hide?`<button class="secondary small" onclick="event.stopPropagation();cycShow('${esc(x.c.id)}')">↩ Theo dõi lại</button>`:`<button class="secondary small" onclick="event.stopPropagation();cycHide('${esc(x.c.id)}')">🚫 Bỏ theo dõi</button>`}</div></div></div>`}).join(''):'<div class="notice">Chưa có khách nào ở nhóm này.</div>'}</div>`;
 }
 
 /* ===== Nhập hàng - tính tiền: ghi từng đơn nhập theo ngày, sau đó chốt thanh toán một lần cho bên kho ===== */
