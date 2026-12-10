@@ -1185,6 +1185,20 @@ html[data-theme="dark"] img#invPreview{filter:none}
 html[data-theme="dark"] input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),html[data-theme="dark"] select,html[data-theme="dark"] textarea{background-color:#0f1730;color:var(--ink);border-color:#2a3760}
 html[data-theme="dark"] input::placeholder,html[data-theme="dark"] textarea::placeholder{color:#6b7ba3}
 html[data-theme="dark"] .fp-head{background:linear-gradient(135deg,#0b3a5c,#1d3b8b)!important}
+/* Hiệu ứng cột lãi 7 ngày & hộp thoại nổi trên trang Tổng quan */
+html.nt .nt-hero{position:relative!important;overflow:visible!important}
+.nt-hero .bars{position:relative!important}
+.nt-hero .bars i{cursor:pointer;transition:all .22s cubic-bezier(.4,0,.2,1);position:relative;-webkit-tap-highlight-color:transparent}
+.nt-hero .bars i.selected{background:rgba(255,255,255,.35)!important;border:2px solid #fff;box-shadow:0 0 14px #38bdf8,0 0 0 3px rgba(56,189,248,.45);transform:scaleY(1.05) scaleX(1.06);z-index:5}
+.nt-hero .bars i.selected::after{content:'';position:absolute;right:-6px;bottom:-6px;width:28px;height:28px;background:rgba(255,255,255,.32);border:1.5px solid rgba(255,255,255,.55);border-radius:50%;animation:ntRipple .45s ease-out;pointer-events:none}
+@keyframes ntRipple{0%{transform:scale(.4);opacity:1}100%{transform:scale(1.25);opacity:.85}}
+.nt-hero-tooltip{position:absolute;bottom:66px;left:50%;transform:translateX(-50%) translateY(8px);background:rgba(24,35,62,.88);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.28);border-radius:14px;padding:9px 14px;color:#fff;white-space:nowrap;box-shadow:0 10px 26px rgba(0,0,0,.42);z-index:99;pointer-events:none;display:flex;flex-direction:column;align-items:flex-start;gap:3px;opacity:0;visibility:hidden;transition:opacity .2s ease,transform .2s ease}
+.nt-hero-tooltip.show{opacity:1;visibility:visible;transform:translateX(-50%) translateY(0)}
+.nt-hero-tooltip .nt-tooltip-date{font-size:13px;font-weight:700;color:#fff}
+.nt-hero-tooltip .nt-tooltip-val{font-size:13.5px;font-weight:800;display:flex;align-items:center;gap:5px}
+.nt-hero-tooltip .nt-tooltip-val.pos{color:#34d399}
+.nt-hero-tooltip .nt-tooltip-val.neg{color:#f87171}
+.nt-hero-tooltip::after{content:'';position:absolute;bottom:-7px;left:var(--arrow-x,50%);transform:translateX(-50%);border-width:7px 7px 0;border-style:solid;border-color:rgba(24,35,62,.92) transparent transparent}
 </style>
 </head>
 <body><div class="app">
@@ -2625,11 +2639,65 @@ function ntHero(){
   const day=k=>totals(db.orders.filter(o=>o.date===k),db.expenses.filter(e=>e.id!==GOAL_ID&&e.date===k));
   const ys=(()=>{const d=new Date();d.setDate(d.getDate()-1);return d.toLocaleDateString('sv-SE')})();
   const t=day(now),y=day(ys);
-  const days=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return day(d.toLocaleDateString('sv-SE')).p});
-  const mx=Math.max(1,...days.map(Math.abs));
+  const thu=['Chủ Nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
+  const daysData=Array.from({length:7},(_,i)=>{
+    const d=new Date();d.setDate(d.getDate()-6+i);
+    const k=d.toLocaleDateString('sv-SE');
+    const dd=String(d.getDate()).padStart(2,'0'),mm=String(d.getMonth()+1).padStart(2,'0'),yyyy=d.getFullYear();
+    const os=db.orders.filter(o=>o.date===k);
+    const lastU=os.reduce((m,o)=>Math.max(m,Number(o._u)||0),0);
+    const timeStr=i===6?new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):(lastU?new Date(lastU).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'');
+    const label=`${thu[d.getDay()]}, ${dd}/${mm}/${yyyy}`+(timeStr?` · ${timeStr}`:'');
+    return {label,p:day(k).p,isToday:i===6};
+  });
+  const mx=Math.max(1,...daysData.map(x=>Math.abs(x.p)));
   const pill=y.p>0?`${t.p>=y.p?'▲':'▼'} ${Math.abs(Math.round((t.p-y.p)/y.p*100))}% so với hôm qua`:(t.p>0?'▲ Hôm qua chưa có lãi':'Chưa có lãi hôm nay');
-  return `<div class="nt-hero"><small>${hi} · Lãi hôm nay</small><div class="big">${money(t.p)}</div><span class="pill">${pill}</span><div class="bars">${days.map((v,i)=>`<i class="${i===6?'on':''}" style="height:${Math.max(8,Math.round(Math.abs(v)/mx*100))}%"></i>`).join('')}</div></div>
+  const barsHtml=daysData.map(x=>{
+    const hPct=Math.max(8,Math.round(Math.abs(x.p)/mx*100));
+    return `<i class="${x.isToday?'on':''}" style="height:${hPct}%" data-date="${esc(x.label)}" data-amt="${esc(money(Math.abs(x.p)))}" data-neg="${x.p<0?1:0}" onclick="showHeroBarTooltip(this,event)"></i>`;
+  }).join('');
+  return `<div class="nt-hero"><small>${hi} · Lãi hôm nay</small><div class="big">${money(t.p)}</div><span class="pill">${pill}</span><div class="bars">${barsHtml}<div id="ntHeroTooltip" class="nt-hero-tooltip"><span class="nt-tooltip-date"></span><span class="nt-tooltip-val"></span></div></div></div>
   <div class="nt-stats"><div class="nts"><small>Doanh thu hôm nay</small><b>${money(t.r)}</b></div><div class="nts"><small>Số đơn hôm nay</small><b>${db.orders.filter(o=>o.date===now).length} đơn</b></div></div>`;
+}
+
+function showHeroBarTooltip(el,ev){
+  if(ev)ev.stopPropagation();
+  const tip=document.getElementById('ntHeroTooltip');
+  if(!tip)return;
+  if(el.classList.contains('selected')&&tip.classList.contains('show')){
+    tip.classList.remove('show');el.classList.remove('selected');return;
+  }
+  const wrap=el.parentNode;
+  wrap.querySelectorAll('i').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  const isNeg=el.dataset.neg==='1';
+  tip.querySelector('.nt-tooltip-date').textContent=el.dataset.date;
+  const valEl=tip.querySelector('.nt-tooltip-val');
+  valEl.className='nt-tooltip-val '+(isNeg?'neg':'pos');
+  const icon=isNeg
+    ?`<svg width="16" height="12" viewBox="0 0 20 14" fill="none"><path d="M1 2L7 8L11 4L19 12M19 12H14M19 12V7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    :`<svg width="16" height="12" viewBox="0 0 20 14" fill="none"><path d="M1 12L7 6L11 10L19 2M19 2H14M19 2V7" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  valEl.innerHTML=`${isNeg?'Lỗ: -':'Lãi: +'}${esc(el.dataset.amt)} ${icon}`;
+  tip.classList.add('show');
+  const bRect=el.getBoundingClientRect(),cRect=wrap.getBoundingClientRect();
+  const tipW=tip.offsetWidth||170;
+  const center=(bRect.left-cRect.left)+bRect.width/2;
+  const clamped=Math.max(tipW/2-4,Math.min(cRect.width-tipW/2+4,center));
+  tip.style.left=clamped+'px';
+  tip.style.bottom=(bRect.height+12)+'px';
+  const arrowPct=Math.max(14,Math.min(86,50+((center-clamped)/tipW)*100));
+  tip.style.setProperty('--arrow-x',arrowPct+'%');
+  if(!window.__ntTipBound){
+    window.__ntTipBound=true;
+    document.addEventListener('click',e=>{
+      const t=document.getElementById('ntHeroTooltip');
+      if(!t||!t.classList.contains('show'))return;
+      if(!e.target.closest('.nt-hero .bars i')){
+        t.classList.remove('show');
+        document.querySelectorAll('.nt-hero .bars i.selected').forEach(b=>b.classList.remove('selected'));
+      }
+    });
+  }
 }
 function ntGo(p,f){
   if(p==='cycle')window.cycleFilter=f;if(p==='purchases')window.purFilter=f;
