@@ -1420,6 +1420,289 @@ function showCustPrep(id){
   <div class="actions"><button class="secondary" onclick="closeModal();goCycle()">Mở Chu kỳ nhập</button><button onclick="closeModal()">Đóng</button></div>`);
 }
 
+/* ===== Xuất báo cáo tháng ra file .xlsx (mở được bằng Excel và Google Sheets). Tự viết, không cần thư viện ngoài ===== */
+const XL_ESC=s=>String(s??'').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const xlCol=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const xlRef=(r,c)=>xlCol(c)+(r+1);
+const xlSerial=d=>{const [y,m,dd]=d.split('-').map(Number);return Math.round((Date.UTC(y,m-1,dd)-Date.UTC(1899,11,30))/86400000)};
+const XL_CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function xlCrc(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=XL_CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function xlZip(files){
+  const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+  const u16=n=>[n&255,(n>>8)&255],u32=n=>[n&255,(n>>8)&255,(n>>16)&255,(n>>>24)&255];
+  for(const f of files){
+    const name=enc.encode(f.name),data=enc.encode(f.text),crc=xlCrc(data);
+    const lh=new Uint8Array([0x50,0x4b,3,4,...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0)]);
+    parts.push(lh,name,data);
+    cen.push(new Uint8Array([0x50,0x4b,1,2,...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(name.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),name);
+    off+=lh.length+name.length+data.length;
+  }
+  const cdSize=cen.reduce((a,x)=>a+x.length,0);
+  const end=new Uint8Array([0x50,0x4b,5,6,...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cdSize),...u32(off),...u16(0)]);
+  const all=[...parts,...cen,end],out=new Uint8Array(all.reduce((a,x)=>a+x.length,0));let p=0;
+  for(const x of all){out.set(x,p);p+=x.length}
+  return out;
+}
+class XlBook{
+  constructor(){this.sheets=[];this.fonts=['<font><sz val="11"/><color rgb="FF222222"/><name val="Calibri"/><family val="2"/></font>'];this.fills=['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'];this.borders=['<border><left/><right/><top/><bottom/><diagonal/></border>'];this.fmts=[];this.xfs=['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];this.cache={}}
+  _id(list,xml){let i=list.indexOf(xml);if(i<0){list.push(xml);i=list.length-1}return i}
+  style(o){
+    // o: {b,i,sz,color,bg,h,v,wrap,fmt,bT,bB,bL,bR (['thin'|'medium'|'thick','RRGGBB'])}
+    const key=JSON.stringify(o);if(this.cache[key]!==undefined)return this.cache[key];
+    const font=`<font>${o.b?'<b/>':''}${o.i?'<i/>':''}<sz val="${o.sz||11}"/><color rgb="FF${o.color||'222222'}"/><name val="Calibri"/><family val="2"/></font>`;
+    const fontId=this._id(this.fonts,font);
+    const fillId=o.bg?this._id(this.fills,`<fill><patternFill patternType="solid"><fgColor rgb="FF${o.bg}"/><bgColor indexed="64"/></patternFill></fill>`):0;
+    const side=(n,x)=>x?`<${n} style="${x[0]}"><color rgb="FF${x[1]}"/></${n}>`:`<${n}/>`;
+    const bxml=`<border>${side('left',o.bL)}${side('right',o.bR)}${side('top',o.bT)}${side('bottom',o.bB)}<diagonal/></border>`;
+    const borderId=(o.bL||o.bR||o.bT||o.bB)?this._id(this.borders,bxml):0;
+    let fmtId=0;
+    if(o.fmt){const m={'0':0,'0%':9,'0.00%':10,'#,##0':3};if(m[o.fmt]!==undefined)fmtId=m[o.fmt];else{let i=this.fmts.indexOf(o.fmt);if(i<0){this.fmts.push(o.fmt);i=this.fmts.length-1}fmtId=164+i}}
+    const al=(o.h||o.v||o.wrap)?`<alignment${o.h?` horizontal="${o.h}"`:''} vertical="${o.v||'center'}"${o.wrap?' wrapText="1"':''}/>`:'';
+    const xf=`<xf numFmtId="${fmtId}" fontId="${fontId}" fillId="${fillId}" borderId="${borderId}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${al?' applyAlignment="1">'+al+'</xf>':'/>'}`;
+    const id=this._id(this.xfs,xf);this.cache[key]=id;return id;
+  }
+  add(name){const s=new XlSheet(name);this.sheets.push(s);return s}
+  stylesXml(){
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">${this.fmts.length?`<numFmts count="${this.fmts.length}">${this.fmts.map((f,i)=>`<numFmt numFmtId="${164+i}" formatCode="${XL_ESC(f)}"/>`).join('')}</numFmts>`:''}<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts><fills count="${this.fills.length}">${this.fills.join('')}</fills><borders count="${this.borders.length}">${this.borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  }
+  build(){
+    const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const files=[],ct=['<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>','<Default Extension="xml" ContentType="application/xml"/>','<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>','<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'];
+    let chartNo=0,drawNo=0;
+    this.sheets.forEach((sh,i)=>{
+      const n=i+1;let rel='';
+      if(sh.charts.length){
+        drawNo++;
+        const anchors=sh.charts.map((c,k)=>{chartNo++;files.push({name:`xl/charts/chart${chartNo}.xml`,text:c.xml});ct.push(`<Override PartName="/xl/charts/chart${chartNo}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/>`);
+          return {rid:k+1,no:chartNo,c}});
+        files.push({name:`xl/drawings/drawing${drawNo}.xml`,text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${anchors.map(a=>`<xdr:oneCellAnchor><xdr:from><xdr:col>${a.c.col}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${a.c.row}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${a.c.cx}" cy="${a.c.cy}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${a.rid+1}" name="Chart ${a.no}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="${R}" r:id="rId${a.rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`).join('')}</xdr:wsDr>`});
+        files.push({name:`xl/drawings/_rels/drawing${drawNo}.xml.rels`,text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${anchors.map(a=>`<Relationship Id="rId${a.rid}" Type="${R}/chart" Target="../charts/chart${a.no}.xml"/>`).join('')}</Relationships>`});
+        files.push({name:`xl/worksheets/_rels/sheet${n}.xml.rels`,text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/drawing" Target="../drawings/drawing${drawNo}.xml"/></Relationships>`});
+        ct.push(`<Override PartName="/xl/drawings/drawing${drawNo}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+        rel='<drawing xmlns:r="'+R+'" r:id="rId1"/>';
+      }
+      files.push({name:`xl/worksheets/sheet${n}.xml`,text:sh.xml(rel)});
+      ct.push(`<Override PartName="/xl/worksheets/sheet${n}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`);
+    });
+    files.unshift({name:'[Content_Types].xml',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${ct.join('')}</Types>`},
+      {name:'_rels/.rels',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`},
+      {name:'xl/workbook.xml',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><bookViews><workbookView xWindow="0" yWindow="0" windowWidth="24000" windowHeight="12000"/></bookViews><sheets>${this.sheets.map((s,i)=>`<sheet name="${XL_ESC(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`},
+      {name:'xl/_rels/workbook.xml.rels',text:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${this.sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${this.sheets.length+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`},
+      {name:'xl/styles.xml',text:this.stylesXml()});
+    return xlZip(files);
+  }
+}
+class XlSheet{
+  constructor(name){this.name=name;this.cells=new Map();this.colW=[];this.merges=[];this.rowH={};this.freeze=null;this.filter=null;this.grid=true;this.charts=[]}
+  set(r,c,v,s,f){this.cells.set(r+','+c,{r,c,v,s:s||0,f});return this}
+  width(c,w){this.colW[c]=w;return this}
+  merge(r1,c1,r2,c2){this.merges.push(xlRef(r1,c1)+':'+xlRef(r2,c2))}
+  xml(drawingXml){
+    let maxR=0,maxC=0;const rows=new Map();
+    for(const x of this.cells.values()){maxR=Math.max(maxR,x.r);maxC=Math.max(maxC,x.c);(rows.get(x.r)||rows.set(x.r,[]).get(x.r)).push(x)}
+    const rowXml=[...rows.keys()].sort((a,b)=>a-b).map(r=>{
+      const cs=rows.get(r).sort((a,b)=>a.c-b.c).map(x=>{
+        const ref=xlRef(x.r,x.c),st=x.s?` s="${x.s}"`:'';
+        if(x.f!==undefined){
+          const f=`<f>${XL_ESC(x.f)}</f>`;
+          if(typeof x.v==='string')return `<c r="${ref}"${st} t="str">${f}<v>${XL_ESC(x.v)}</v></c>`;
+          return `<c r="${ref}"${st}>${f}<v>${Number.isFinite(x.v)?x.v:0}</v></c>`;
+        }
+        if(x.v===null||x.v===undefined||x.v==='')return `<c r="${ref}"${st}/>`;
+        if(typeof x.v==='number')return `<c r="${ref}"${st}><v>${x.v}</v></c>`;
+        return `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${XL_ESC(x.v)}</t></is></c>`;
+      }).join('');
+      const h=this.rowH[r];return `<row r="${r+1}"${h?` ht="${h}" customHeight="1"`:''}>${cs}</row>`;
+    }).join('');
+    const cols=this.colW.map((w,i)=>w?`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`:'').join('');
+    const pane=this.freeze?`<pane ySplit="${this.freeze}" topLeftCell="A${this.freeze+1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${this.freeze+1}" sqref="A${this.freeze+1}"/>`:'';
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${xlRef(maxR,maxC)}"/><sheetViews><sheetView workbookViewId="0"${this.grid?'':' showGridLines="0"'}>${pane}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${rowXml}</sheetData>${this.filter?`<autoFilter ref="${this.filter}"/>`:''}${this.merges.length?`<mergeCells count="${this.merges.length}">${this.merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.5" right="0.5" top="0.75" bottom="0.75" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>${drawingXml||''}</worksheet>`;
+  }
+}
+/* --- biểu đồ (cột + tròn) --- */
+const XL_NS='xmlns="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+const xlTitle=t=>`<title><tx><rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1200" b="1"/></a:pPr><a:r><a:rPr lang="vi-VN" sz="1200" b="1"/><a:t>${XL_ESC(t)}</a:t></a:r></a:p></rich></tx><overlay val="0"/></title><autoTitleDeleted val="0"/>`;
+const xlFill=c=>`<spPr><a:solidFill><a:srgbClr val="${c}"/></a:solidFill></spPr>`;
+function xlBarChart(title,sheet,catRef,series){
+  const q="'"+sheet+"'!";
+  const ser=series.map((s,i)=>`<ser><idx val="${i}"/><order val="${i}"/><tx><strRef><f>${XL_ESC(q+s.name)}</f></strRef></tx>${xlFill(s.color)}<invertIfNegative val="0"/><cat><numRef><f>${XL_ESC(q+catRef)}</f></numRef></cat><val><numRef><f>${XL_ESC(q+s.ref)}</f></numRef></val></ser>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><chartSpace ${XL_NS}><roundedCorners val="0"/><chart>${xlTitle(title)}<plotArea><layout/><barChart><barDir val="col"/><grouping val="clustered"/><varyColors val="0"/>${ser}<gapWidth val="60"/><axId val="50010"/><axId val="50020"/></barChart><catAx><axId val="50010"/><scaling><orientation val="minMax"/></scaling><delete val="0"/><axPos val="b"/><numFmt formatCode="General" sourceLinked="0"/><majorTickMark val="none"/><minorTickMark val="none"/><tickLblPos val="nextTo"/><crossAx val="50020"/><crosses val="autoZero"/><auto val="1"/><lblAlgn val="ctr"/><lblOffset val="100"/><noMultiLvlLbl val="0"/></catAx><valAx><axId val="50020"/><scaling><orientation val="minMax"/></scaling><delete val="0"/><axPos val="l"/><majorGridlines><spPr><a:ln w="6350"><a:solidFill><a:srgbClr val="E3E8F0"/></a:solidFill></a:ln></spPr></majorGridlines><numFmt formatCode="#,##0" sourceLinked="0"/><majorTickMark val="none"/><minorTickMark val="none"/><tickLblPos val="nextTo"/><crossAx val="50010"/><crosses val="autoZero"/><crossBetween val="between"/></valAx></plotArea><legend><legendPos val="b"/><overlay val="0"/></legend><plotVisOnly val="1"/><dispBlanksAs val="gap"/></chart></chartSpace>`;
+}
+function xlPieChart(title,sheet,catRef,valRef,colors){
+  const q="'"+sheet+"'!";
+  const dpt=colors.map((c,i)=>`<dPt><idx val="${i}"/><bubble3D val="0"/>${xlFill(c)}</dPt>`).join('');
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><chartSpace ${XL_NS}><roundedCorners val="0"/><chart>${xlTitle(title)}<plotArea><layout/><pieChart><varyColors val="1"/><ser><idx val="0"/><order val="0"/>${dpt}<dLbls><numFmt formatCode="0%" sourceLinked="0"/><spPr><a:noFill/></spPr><showLegendKey val="0"/><showVal val="0"/><showCatName val="0"/><showSerName val="0"/><showPercent val="1"/><showBubbleSize val="0"/><showLeaderLines val="1"/></dLbls><cat><strRef><f>${XL_ESC(q+catRef)}</f></strRef></cat><val><numRef><f>${XL_ESC(q+valRef)}</f></numRef></val></ser><firstSliceAng val="0"/></pieChart></plotArea><legend><legendPos val="r"/><overlay val="0"/></legend><plotVisOnly val="1"/><dispBlanksAs val="gap"/></chart></chartSpace>`;
+}
+
+function xlBuildMonth(M){
+  const [Y,Mo]=M.split('-').map(Number),days=new Date(Y,Mo,0).getDate(),mm=String(Mo).padStart(2,'0');
+  const prevD=new Date(Y,Mo-2,1),PM=prevD.getFullYear()+'-'+String(prevD.getMonth()+1).padStart(2,'0');
+  const inM=(d,m)=>!!d&&d.startsWith(m);
+  const byDate=(a,b)=>a.date.localeCompare(b.date)||String(a.id).localeCompare(String(b.id));
+  const orders=db.orders.filter(o=>inM(o.date,M)).sort(byDate);
+  const exps=db.expenses.filter(e=>e.id!==GOAL_ID&&inM(e.date,M)).sort(byDate);
+  const purs=purList().filter(p=>inM(p.date,M)).sort(byDate);
+  const sets=setList().filter(s=>inM(s.date,M)).sort(byDate);
+  const label=`${mm}/${Y}`;
+  const BLUE='2F5DA8',ORANGE='E8801A',GREEN='1F9D55',PURPLE='8E44AD',TEAL='17A398',INK='1F2A44',GREY='6B778C',LINE='D9DFEA',RED='D64545';
+  const MONEY='#,##0 "₫"',QTY='#,##0.##',DATE='dd/mm/yyyy',PCT='0.0%';
+  const bk=new XlBook(),B=['thin',LINE],box={bT:B,bB:B,bL:B,bR:B};
+  const S=o=>bk.style(o);
+  const th=bg=>S({b:1,color:INK,bg,h:'center',wrap:1,...box});
+  const tx=S({...box,v:'center',wrap:1}),txc=S({...box,h:'center'}),mny=S({...box,fmt:MONEY}),qtyS=S({...box,fmt:QTY,h:'right'}),dt=S({...box,fmt:DATE,h:'center'});
+  const totTx=S({b:1,bg:'EEF2F8',...box}),totNum=S({b:1,bg:'EEF2F8',fmt:MONEY,...box}),totQty=S({b:1,bg:'EEF2F8',fmt:QTY,h:'right',...box});
+  const titleS=S({b:1,sz:20,color:INK,h:'center'}),subS=S({sz:11,color:GREY,h:'center'});
+  const sectionS=c=>S({b:1,sz:12,color:c,bB:['medium',c]});
+  const N={dash:'Tổng Quan',sales:'Đơn Bán',det:'Chi Tiết Đơn',buy:'Nhập Hàng',exp:'Chi Phí',note:'Ghi Chú'};
+  const q=n=>`'${n}'!`;
+  const today0=new Date().toLocaleDateString('vi-VN');
+  // ---- số liệu ----
+  const rowsSales=orders.map(o=>{const c=customer(o.customerId),lk=exps.filter(e=>e.orderId===o.id).reduce((a,e)=>a+num(e.amount),0);
+    return{o,id:o.id,date:o.date,cust:c?c.name:'Khách lẻ',addr:custAddr(c),prod:o.lines.map(l=>`${l.name} ×${Number(qtyVal(l.qty).toFixed(2))}`).join(', '),qty:o.lines.reduce((a,l)=>a+qtyVal(l.qty),0),rev:revenue(o),cogs:cost(o),ship:num(o.extraCost),linked:lk,note:o.note||''}});
+  const R=rowsSales.reduce((a,x)=>a+x.rev,0),C=rowsSales.reduce((a,x)=>a+x.cogs,0),SH=rowsSales.reduce((a,x)=>a+x.ship,0);
+  const adsT=exps.filter(e=>(e.type||(e.category==='Quảng cáo'?'ads':'other'))==='ads').reduce((a,e)=>a+num(e.amount),0);
+  const E=exps.reduce((a,e)=>a+num(e.amount),0),otherT=E-adsT,CP=C+SH+E,LN=R-CP;
+  const rowsBuy=[];purs.forEach(p=>(p.lines||[]).forEach(l=>rowsBuy.push({p,name:l.name,qty:qtyVal(l.qty),price:num(l.price)})));
+  const NH=rowsBuy.reduce((a,x)=>a+x.qty*x.price,0);
+  const stLabel=p=>({unpaid:'Chưa thanh toán',checking:'Đợi mợ check',paid:'Đã thanh toán'}[purState(p)]);
+  // tháng trước để so sánh
+  const oP=db.orders.filter(o=>inM(o.date,PM)),eP=db.expenses.filter(e=>e.id!==GOAL_ID&&inM(e.date,PM)),tP=totals(oP,eP);
+  const NHp=purList().filter(p=>inM(p.date,PM)).reduce((a,p)=>a+purTotal(p),0),CPp=tP.c+tP.e;
+  const delta=(cur,prev,upGood)=>{if(!prev)return{t:cur?'Tháng trước chưa có dữ liệu':'—',c:GREY};const d=(cur-prev)/Math.abs(prev)*100;if(Math.abs(d)<0.05)return{t:'= so với tháng trước',c:GREY};const up=d>0;return{t:`${up?'▲':'▼'} ${Math.abs(d).toFixed(1).replace('.',',')}% so với tháng trước`,c:upGood===null?GREY:(up===upGood?GREEN:RED)}};
+  // ---- Sheet: Tổng Quan ----
+  const sd=bk.add(N.dash);sd.grid=false;
+  for(let c=0;c<10;c++)sd.width(c,15);sd.width(10,3);
+  sd.set(0,0,`BÁO CÁO KINH DOANH THÁNG ${label}`,titleS);sd.merge(0,0,0,9);sd.rowH[0]=36;
+  sd.set(1,0,`Hệ thống quản lý bán hàng · Xuất ngày ${today0} · Mở được bằng Excel và Google Sheets`,subS);sd.merge(1,0,1,9);
+  const nS=Math.max(rowsSales.length,1),sLast=4+nS,nE=Math.max(exps.length,1),eLast=4+nE,nB=Math.max(rowsBuy.length,1),bLast=4+nB;
+  const SA=col=>`${q(N.sales)}$${col}$5:$${col}$${sLast}`,EX=col=>`${q(N.exp)}$${col}$5:$${col}$${eLast}`,BU=col=>`${q(N.buy)}$${col}$5:$${col}$${bLast}`;
+  const kpis=[
+    {l:'DOANH THU',col:BLUE,f:`SUM(${SA('G')})`,v:R,fmt:MONEY,d:delta(R,tP.r,true)},
+    {l:'CHI PHÍ',col:ORANGE,f:`SUM(${SA('H')})+SUM(${SA('I')})+SUM(${EX('E')})`,v:CP,fmt:MONEY,d:delta(CP,CPp,false)},
+    {l:'LỢI NHUẬN',col:GREEN,f:'A5-C5',v:LN,fmt:MONEY,d:{t:(R>0?`Biên LN: ${(LN/R*100).toFixed(1).replace('.',',')}%`:'Chưa có doanh thu')+(tP.p?' · '+delta(LN,tP.p,true).t.replace(' so với tháng trước',' vs T trước'):''),c:LN>=0?GREEN:RED}},
+    {l:'ĐƠN BÁN',col:PURPLE,f:`COUNTA(${SA('A')})`,v:orders.length,fmt:'#,##0" đơn"',d:delta(orders.length,oP.length,true)},
+    {l:'NHẬP HÀNG',col:TEAL,f:`SUM(${BU('F')})`,v:NH,fmt:MONEY,d:{t:`${purs.length} phiếu nhập`+(NHp?' · '+delta(NH,NHp,null).t.replace(' so với tháng trước',' vs T trước'):''),c:GREY}}];
+  kpis.forEach((k,i)=>{
+    const c=i*2,L=S({b:1,sz:10,color:k.col,h:'center',bT:['thick',k.col],bL:B}),L2=S({b:1,sz:10,color:k.col,h:'center',bT:['thick',k.col],bR:B});
+    const V=S({b:1,sz:18,color:k.col,h:'center',fmt:k.fmt,bL:B}),V2=S({b:1,sz:18,color:k.col,h:'center',fmt:k.fmt,bR:B});
+    const D=S({sz:9,color:k.d.c,h:'center',bL:B,bB:B}),D2=S({sz:9,color:k.d.c,h:'center',bR:B,bB:B});
+    sd.set(3,c,k.l,L);sd.set(3,c+1,null,L2);sd.merge(3,c,3,c+1);
+    sd.set(4,c,k.v,V,k.f);sd.set(4,c+1,null,V2);sd.merge(4,c,4,c+1);
+    sd.set(5,c,k.d.t,D);sd.set(5,c+1,null,D2);sd.merge(5,c,5,c+1);
+  });
+  sd.rowH[3]=20;sd.rowH[4]=34;sd.rowH[5]=20;
+  // bảng theo ngày
+  sd.set(7,0,'DOANH THU THEO NGÀY',sectionS(BLUE));for(let c=1;c<=5;c++)sd.set(7,c,null,sectionS(BLUE));sd.merge(7,0,7,5);
+  ['Ngày','Số đơn','Doanh thu','Chi phí','Lãi','Biểu đồ'].forEach((h,c)=>sd.set(8,c,h,th('D6E4F5')));
+  const dayRow=d=>8+d,first=10,lastDay=9+days;
+  const dayData=[];
+  for(let d=1;d<=days;d++){
+    const ds=`${M}-${String(d).padStart(2,'0')}`,os=rowsSales.filter(x=>x.date===ds);
+    const rev=os.reduce((a,x)=>a+x.rev,0),cg=os.reduce((a,x)=>a+x.cogs+x.ship,0)+exps.filter(e=>e.date===ds).reduce((a,e)=>a+num(e.amount),0);
+    dayData.push({d,n:os.length,rev,cp:cg,ln:rev-cg});
+  }
+  const maxRev=Math.max(0,...dayData.map(x=>x.rev));
+  dayData.forEach(x=>{
+    const r=dayRow(x.d),row=r+1,dd=`DATE(${Y},${Mo},A${row})`;
+    sd.set(r,0,x.d,txc);
+    sd.set(r,1,x.n,txc,`COUNTIFS(${SA('B')},${dd})`);
+    sd.set(r,2,x.rev,mny,`SUMIFS(${SA('G')},${SA('B')},${dd})`);
+    sd.set(r,3,x.cp,mny,`SUMIFS(${SA('H')},${SA('B')},${dd})+SUMIFS(${SA('I')},${SA('B')},${dd})+SUMIFS(${EX('E')},${EX('B')},${dd})`);
+    sd.set(r,4,x.ln,mny,`C${row}-D${row}`);
+    sd.set(r,5,maxRev>0?'█'.repeat(Math.round(x.rev/maxRev*20)):'',S({...box,color:BLUE,sz:9}),`IF(MAX($C$${first}:$C$${lastDay})<=0,"",REPT("█",ROUND(C${row}/MAX($C$${first}:$C$${lastDay})*20,0)))`);
+  });
+  const tr=dayRow(days+1),trw=tr+1;
+  sd.set(tr,0,'Tổng',totTx);
+  sd.set(tr,1,orders.length,S({b:1,bg:'EEF2F8',h:'center',...box}),`SUM(B${first}:B${lastDay})`);
+  [['C',2,R],['D',3,CP],['E',4,LN]].forEach(([L,c,v])=>sd.set(tr,c,v,totNum,`SUM(${L}${first}:${L}${lastDay})`));
+  sd.set(tr,5,'',totTx);
+  // cơ cấu chi phí
+  sd.set(7,7,'CƠ CẤU CHI PHÍ',sectionS(ORANGE));sd.set(7,8,null,sectionS(ORANGE));sd.set(7,9,null,sectionS(ORANGE));sd.merge(7,7,7,9);
+  ['Khoản','Số tiền','Tỷ lệ'].forEach((h,i)=>sd.set(8,7+i,h,th('FBE5D0')));
+  const costRows=[['Giá vốn',C,`SUM(${SA('H')})`],['Vận chuyển',SH,`SUM(${SA('I')})`],['Quảng cáo',adsT,`SUMIFS(${EX('E')},${EX('C')},"Quảng cáo")`],['Chi phí khác',otherT,`SUMIFS(${EX('E')},${EX('C')},"Chi phí khác")`]];
+  costRows.forEach(([n,v,f],i)=>{const r=9+i;sd.set(r,7,n,tx);sd.set(r,8,v,mny,f);sd.set(r,9,CP?v/CP:0,S({...box,fmt:PCT,h:'center'}),`IF($I$14=0,0,I${r+1}/$I$14)`)});
+  sd.set(13,7,'Tổng chi phí',totTx);sd.set(13,8,CP,totNum,'SUM(I10:I13)');sd.set(13,9,CP?1:0,S({b:1,bg:'EEF2F8',fmt:PCT,h:'center',...box}),'IF(I14=0,0,SUM(J10:J13))');
+  
+  sd.charts.push({col:11,row:7,cx:6000000,cy:3000000,xml:xlBarChart('Doanh thu & Lãi theo ngày',N.dash,`$A$${first}:$A$${lastDay}`,[{name:'$C$9',ref:`$C$${first}:$C$${lastDay}`,color:'3B6FD4'},{name:'$E$9',ref:`$E$${first}:$E$${lastDay}`,color:'2EA44F'}])});
+  sd.charts.push({col:11,row:24,cx:4800000,cy:3000000,xml:xlPieChart('Cơ cấu chi phí',N.dash,'$H$10:$H$13','$I$10:$I$13',['3B6FD4','E8801A','D64545','F2C94C'])});
+  // ---- Sheet: Đơn Bán ----
+  const hdr=(sh,t,cols,w,bg,subt)=>{sh.set(0,0,t,S({b:1,sz:16,color:INK}));sh.rowH[0]=28;sh.set(1,0,subt,S({sz:10,color:GREY}));cols.forEach((h,i)=>{sh.set(3,i,h,th(bg));sh.width(i,w[i])});sh.rowH[3]=32;sh.freeze=4};
+  const ss=bk.add(N.sales);
+  hdr(ss,`ĐƠN BÁN THÁNG ${label}`,['Mã đơn','Ngày','Khách hàng','Khu vực / Địa chỉ','Sản phẩm','Số lượng (kg)','Doanh thu','Giá vốn','Phí vận chuyển / chi phí đơn','Chi phí khác gắn đơn','Lãi','Ghi chú'],[13,12,24,30,42,12,16,16,16,16,16,24],'D6E4F5',`${orders.length} đơn · doanh thu đã gồm phụ phí. Lãi = Doanh thu − Giá vốn − Phí vận chuyển − Chi phí gắn đơn.`);
+  rowsSales.forEach((x,i)=>{const r=4+i,row=r+1;
+    ss.set(r,0,x.id,tx);ss.set(r,1,xlSerial(x.date),dt);ss.set(r,2,x.cust,tx);ss.set(r,3,x.addr,tx);ss.set(r,4,x.prod,tx);ss.set(r,5,x.qty,qtyS);
+    ss.set(r,6,x.rev,mny);ss.set(r,7,x.cogs,mny);ss.set(r,8,x.ship,mny);
+    ss.set(r,9,x.linked,mny,`SUMIFS(${EX('E')},${EX('F')},A${row})`);
+    ss.set(r,10,x.rev-x.cogs-x.ship-x.linked,mny,`G${row}-H${row}-I${row}-J${row}`);ss.set(r,11,x.note,tx)});
+  const st1=4+nS,st1row=st1+1;
+  ss.set(st1,0,'TỔNG',totTx);for(let c=1;c<=4;c++)ss.set(st1,c,'',totTx);
+  ss.set(st1,5,rowsSales.reduce((a,x)=>a+x.qty,0),totQty,`SUM(F5:F${sLast})`);
+  [['G',6,R],['H',7,C],['I',8,SH],['J',9,rowsSales.reduce((a,x)=>a+x.linked,0)],['K',10,rowsSales.reduce((a,x)=>a+x.rev-x.cogs-x.ship-x.linked,0)]].forEach(([L,c,v])=>ss.set(st1,c,v,totNum,`SUM(${L}5:${L}${sLast})`));
+  ss.set(st1,11,'',totTx);ss.filter=`A4:L${sLast}`;
+  // ---- Sheet: Chi Tiết Đơn ----
+  const sdt=bk.add(N.det);
+  hdr(sdt,`CHI TIẾT ĐƠN BÁN THÁNG ${label}`,['Mã đơn','Ngày','Khách hàng','Sản phẩm','Số lượng','Đơn giá','Thành tiền','Giá vốn / đơn vị','Giá vốn','Lãi gộp'],[13,12,24,36,12,15,16,15,16,16],'E1E8F5','Mỗi dòng là một mặt hàng trong đơn. Phụ phí (nếu có) hiện thành một dòng riêng.');
+  const detRows=[];orders.forEach(o=>{const c=customer(o.customerId);o.lines.forEach(l=>detRows.push({id:o.id,date:o.date,cust:c?c.name:'Khách lẻ',name:l.name,q:qtyVal(l.qty),p:num(l.price),c:num(l.cost)}));if(num(o.surcharge))detRows.push({id:o.id,date:o.date,cust:c?c.name:'Khách lẻ',name:'Phụ phí',q:1,p:num(o.surcharge),c:0})});
+  const nD=Math.max(detRows.length,1),dLast=4+nD;
+  detRows.forEach((x,i)=>{const r=4+i,row=r+1;sdt.set(r,0,x.id,tx);sdt.set(r,1,xlSerial(x.date),dt);sdt.set(r,2,x.cust,tx);sdt.set(r,3,x.name,tx);sdt.set(r,4,x.q,qtyS);sdt.set(r,5,x.p,mny);sdt.set(r,6,x.q*x.p,mny,`E${row}*F${row}`);sdt.set(r,7,x.c,mny);sdt.set(r,8,x.q*x.c,mny,`E${row}*H${row}`);sdt.set(r,9,x.q*x.p-x.q*x.c,mny,`G${row}-I${row}`)});
+  const dtr=4+nD;sdt.set(dtr,0,'TỔNG',totTx);for(let c=1;c<=3;c++)sdt.set(dtr,c,'',totTx);sdt.set(dtr,4,detRows.reduce((a,x)=>a+x.q,0),totQty,`SUM(E5:E${dLast})`);sdt.set(dtr,5,'',totTx);
+  [['G',6,x=>x.q*x.p],['I',8,x=>x.q*x.c],['J',9,x=>x.q*x.p-x.q*x.c]].forEach(([L,c,fn])=>sdt.set(dtr,c,detRows.reduce((a,x)=>a+fn(x),0),totNum,`SUM(${L}5:${L}${dLast})`));sdt.set(dtr,7,'',totTx);sdt.filter=`A4:J${dLast}`;
+  // ---- Sheet: Nhập Hàng ----
+  const sb=bk.add(N.buy);
+  hdr(sb,`NHẬP HÀNG THÁNG ${label}`,['Mã phiếu nhập','Ngày nhập','Hàng nhập','Số lượng (kg)','Đơn giá nhập','Thành tiền','Trạng thái','Ngày thanh toán','Ghi chú'],[15,12,30,14,16,17,18,15,28],'D5EFEA',`${purs.length} phiếu nhập từ kho trong tháng (tính theo ngày nhập).`);
+  rowsBuy.forEach((x,i)=>{const r=4+i,row=r+1;sb.set(r,0,x.p.id,tx);sb.set(r,1,xlSerial(x.p.date),dt);sb.set(r,2,x.name,tx);sb.set(r,3,x.qty,qtyS);sb.set(r,4,x.price,mny);sb.set(r,5,x.qty*x.price,mny,`D${row}*E${row}`);sb.set(r,6,stLabel(x.p),txc);sb.set(r,7,x.p.paid_date?xlSerial(x.p.paid_date):'',dt);sb.set(r,8,x.p.note||'',tx)});
+  const btr=4+nB;sb.set(btr,0,'TỔNG',totTx);sb.set(btr,1,'',totTx);sb.set(btr,2,'',totTx);sb.set(btr,3,rowsBuy.reduce((a,x)=>a+x.qty,0),totQty,`SUM(D5:D${bLast})`);sb.set(btr,4,'',totTx);sb.set(btr,5,NH,totNum,`SUM(F5:F${bLast})`);for(let c=6;c<=8;c++)sb.set(btr,c,'',totTx);
+  sb.filter=`A4:I${bLast}`;
+  const sr=btr+3;
+  sb.set(sr-1,0,'ĐỢT THANH TOÁN CHO BÊN KHO (tính theo ngày tính tiền / thanh toán)',sectionS(TEAL));for(let c=1;c<=8;c++)sb.set(sr-1,c,null,sectionS(TEAL));sb.merge(sr-1,0,sr-1,8);
+  ['Mã đợt','Ngày','Số đơn nhập','Tiền hàng','Chi phí thêm','Tổng thanh toán','Trạng thái','','Chi phí thêm gồm'].forEach((h,c)=>{if(c!==7)sb.set(sr,c,h,th('D5EFEA'))});
+  sets.forEach((s,i)=>{const r=sr+1+i;sb.set(r,0,s.id,tx);sb.set(r,1,xlSerial(s.date),dt);sb.set(r,2,(s.purchase_ids||[]).length,txc);sb.set(r,3,num_(s.goods_total),mny);sb.set(r,4,num_(s.extra_total),mny);sb.set(r,5,num_(s.total),mny,`D${r+1}+E${r+1}`);sb.set(r,6,setIsChecking(s)?'Đợi mợ check':'Đã thanh toán',txc);sb.set(r,8,(s.extras||[]).map(x=>`${x.name}: ${Number(x.amount).toLocaleString('vi-VN')}`).join('; '),tx)});
+  function num_(v){return Number(v)||0}
+  // ---- Sheet: Chi Phí ----
+  const sx=bk.add(N.exp);
+  hdr(sx,`CHI PHÍ THÁNG ${label}`,['Mã chi phí','Ngày','Loại','Diễn giải','Số tiền','Gắn với đơn','Danh mục','Ghi chú'],[14,12,16,34,17,16,18,30],'FBE5D0',`${exps.length} khoản chi phí ngoài giá vốn. Giá vốn hàng bán nằm ở sheet Đơn Bán.`);
+  exps.forEach((e,i)=>{const r=4+i,ads=(e.type||(e.category==='Quảng cáo'?'ads':'other'))==='ads';sx.set(r,0,e.id,tx);sx.set(r,1,xlSerial(e.date),dt);sx.set(r,2,ads?'Quảng cáo':'Chi phí khác',txc);sx.set(r,3,e.name||'',tx);sx.set(r,4,num_(e.amount),mny);sx.set(r,5,e.orderId||'',txc);sx.set(r,6,e.category||'',tx);sx.set(r,7,e.note||'',tx)});
+  const xtr=4+nE;sx.set(xtr,0,'TỔNG',totTx);for(let c=1;c<=3;c++)sx.set(xtr,c,'',totTx);sx.set(xtr,4,E,totNum,`SUM(E5:E${eLast})`);for(let c=5;c<=7;c++)sx.set(xtr,c,'',totTx);sx.filter=`A4:H${eLast}`;
+  // ---- Sheet: Ghi Chú ----
+  const sn=bk.add(N.note);sn.grid=false;sn.width(0,3);sn.width(1,110);
+  const notes=[['GHI CHÚ VỀ FILE BÁO CÁO',1],[`Tháng báo cáo: ${label}   ·   Xuất ngày: ${today0}`],['',0],['Cách tính',1],['• Doanh thu = tiền hàng + phụ phí của các đơn bán trong tháng.'],['• Chi phí = Giá vốn hàng bán + phí vận chuyển/chi phí đơn + các khoản ở sheet Chi Phí (quảng cáo, chi phí khác).'],['• Lợi nhuận = Doanh thu − Chi phí (giống số trong app).'],['• Nhập hàng là tiền nhập từ kho trong tháng, chỉ để theo dõi dòng tiền, KHÔNG trừ thêm vào lợi nhuận để tránh tính trùng với giá vốn.'],['• Cột "Lãi" ở sheet Đơn Bán chỉ trừ chi phí gắn trực tiếp với đơn nên tổng có thể cao hơn Lợi nhuận tháng (còn các chi phí chung như quảng cáo).'],['',0],['Cách dùng với Google Sheets',1],['1. Vào drive.google.com → Mới → Tải tệp lên → chọn file này.'],['2. Bấm đúp vào file → "Mở bằng Google Trang tính" (hoặc Tệp → Lưu dưới dạng Google Trang tính).'],['3. Các ô tổng và bảng theo ngày là công thức, sửa số liệu ở các sheet chi tiết thì tổng tự cập nhật.'],['4. Biểu đồ nếu không hiện trên Google Sheets thì dùng cột "Biểu đồ" (thanh ngang) ở sheet Tổng Quan.']];
+  notes.forEach((n,i)=>sn.set(i,1,n[0],S({b:n[1]?1:0,sz:n[1]?13:11,color:n[1]?INK:'333333',wrap:1})));
+  const bytes=bk.build();
+  return{bytes,name:`Bao-cao-thang-${mm}-${Y}.xlsx`,label,sum:{R,CP,LN,n:orders.length,NH,phieu:purs.length,exps:exps.length},check:totals(orders,exps).p===LN};
+}
+
+/* ===== Xuất báo cáo tháng: giao diện trong tab Dữ liệu ===== */
+let xlLast=null;
+function xlMonths(){const set=new Set([today().slice(0,7)]);db.orders.forEach(o=>o.date&&set.add(o.date.slice(0,7)));purList().forEach(p=>p.date&&set.add(p.date.slice(0,7)));db.expenses.forEach(e=>e.date&&set.add(e.date.slice(0,7)));return [...set].sort().reverse()}
+function exportPanel(){
+  return `<section class="panel" style="margin-bottom:15px"><h2>📊 Xuất báo cáo tháng (Google Sheets / Excel)</h2><div class="notice" style="margin-bottom:12px">Tạo file <b>.xlsx</b> gồm Tổng quan (doanh thu, chi phí, lợi nhuận, đơn bán, nhập hàng, biểu đồ), Đơn bán, Chi tiết đơn, Nhập hàng, Chi phí. Dùng để sao lưu hoặc mở bằng Google Sheets.</div>
+  <div style="display:flex;gap:8px;align-items:center"><select id="xlMonth" style="flex:1;min-width:0">${xlMonths().map(m=>`<option value="${m}">Tháng ${m.slice(5)}/${m.slice(0,4)}</option>`).join('')}</select><button type="button" onclick="xlExport()">📤 Xuất file</button></div></section>`;
+}
+async function xlExport(){
+  const m=G('xlMonth').value;
+  if(!db.orders.some(o=>(o.date||'').startsWith(m))&&!db.expenses.some(e=>(e.date||'').startsWith(m))&&!purList().some(p=>(p.date||'').startsWith(m))){toast('Tháng này chưa có dữ liệu để xuất',3500);return}
+  showLoading('Đang tạo báo cáo tháng '+m.slice(5)+'/'+m.slice(0,4)+'...');
+  try{await new Promise(r=>setTimeout(r,60));xlLast=xlBuildMonth(m)}
+  catch(e){hideLoading();alert('Không tạo được file: '+(e&&e.message||e));return}
+  hideLoading();
+  const r=xlLast,s=r.sum,canShare=!!(navigator.canShare&&navigator.share);
+  const row=(k,v,c)=>`<div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)"><span class="muted">${k}</span><strong${c?` class="${c}" style="margin-left:0"`:''}>${v}</strong></div>`;
+  openModal('Báo cáo tháng '+r.label,`<div>${row('Doanh thu',money(s.R))}${row('Chi phí',money(s.CP))}${row('Lợi nhuận',money(s.LN),s.LN<0?'negative':'positive')}${row('Đơn bán',s.n+' đơn')}${row('Nhập hàng',money(s.NH)+' · '+s.phieu+' phiếu')}
+  <div class="muted" style="font-size:12.5px;margin:10px 0 4px">📄 ${esc(r.name)}</div>
+  <div class="notice" style="font-size:12.5px;margin:8px 0">Mở bằng Google Sheets: <b>drive.google.com → Mới → Tải tệp lên</b> chọn file này, rồi bấm đúp và chọn <b>Mở bằng Google Trang tính</b>. Trên điện thoại, bấm <b>Chia sẻ</b> rồi chọn Google Drive.</div></div>
+  <div class="actions">${canShare?'<button class="secondary" onclick="xlShare()">📤 Chia sẻ / Lưu vào Drive</button>':''}<button onclick="xlDownload()">⬇ Tải file .xlsx</button></div>`);
+}
+const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function xlDownload(){
+  if(!xlLast)return;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([xlLast.bytes],{type:XL_MIME}));a.download=xlLast.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),8000);
+}
+async function xlShare(){
+  if(!xlLast)return;
+  const f=new File([xlLast.bytes],xlLast.name,{type:XL_MIME});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],title:'Báo cáo tháng '+xlLast.label})}catch(e){}}else xlDownload();
+}
+
 function dashboardPageBase(){
   let now=today(),month=now.slice(0,7);
   let mo=db.orders.filter(o=>o.date.startsWith(month));
@@ -2167,7 +2450,7 @@ function reportsPage(){
 
 function settingsPage(){
   let cfg=JSON.parse(localStorage.getItem('mysales_supabase_config')||'{}');
-  return `${themePanel()}${syncPanel()}${zoomPanel()}<section class="panel"><h2>Kết nối Supabase (Đồng bộ tách bảng siêu tốc)</h2><div class="notice">${cloudUser?`Đã đăng nhập: ${esc(cloudUser.email)} · Đang dùng chế độ đồng bộ từng mục riêng biệt.`:'Nhập Project URL và publishable key rồi đăng nhập.'}</div><div class="formgrid"><div class="field span2"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc(cfg.url||'')}"></div><div class="field span2"><label>Supabase publishable key</label><input id="sbKey" placeholder="sb_publishable_... hoặc anon key" value="${esc(cfg.key||'')}"></div><div class="field"><label>Email</label><input id="sbEmail" type="email" placeholder="email của bạn"></div><div class="field"><label>Mật khẩu</label><input id="sbPass" type="password" placeholder="Mật khẩu tài khoản"></div></div><div class="toolbar"><button onclick="connectCloud()">Lưu cấu hình</button><button class="secondary" onclick="cloudSignUp()">Tạo tài khoản</button><button class="secondary" onclick="cloudSignIn()">Đăng nhập & tải dữ liệu</button><button class="secondary" onclick="cloudSignOut()">Đăng xuất</button></div></section><section class="panel" style="margin-top:15px"><h2>Sao lưu và khôi phục dữ liệu</h2><div class="toolbar"><button onclick="backup()">↓ Xuất bản sao lưu JSON</button><label class="secondary" style="padding:10px 14px;border-radius:10px;cursor:pointer"><input type="file" id="restoreFile" accept="application/json" style="display:none" onchange="restore(event)">↑ Khôi phục từ JSON (Đẩy lên 4 bảng)</label><button class="secondary" onclick="exportOrders()">Xuất đơn hàng CSV</button></div><div class="summaryline"><span>Đơn hàng</span><strong>${db.orders.length}</strong></div><div class="summaryline"><span>Khách hàng</span><strong>${db.customers.length}</strong></div><div class="summaryline"><span>Sản phẩm</span><strong>${db.products.length}</strong></div><div class="summaryline"><span>Khoản chi</span><strong>${db.expenses.filter(e=>e.id!=='__GOAL__').length}</strong></div></section>`;
+  return `${themePanel()}${syncPanel()}${exportPanel()}${zoomPanel()}<section class="panel"><h2>Kết nối Supabase (Đồng bộ tách bảng siêu tốc)</h2><div class="notice">${cloudUser?`Đã đăng nhập: ${esc(cloudUser.email)} · Đang dùng chế độ đồng bộ từng mục riêng biệt.`:'Nhập Project URL và publishable key rồi đăng nhập.'}</div><div class="formgrid"><div class="field span2"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxxxxxx.supabase.co" value="${esc(cfg.url||'')}"></div><div class="field span2"><label>Supabase publishable key</label><input id="sbKey" placeholder="sb_publishable_... hoặc anon key" value="${esc(cfg.key||'')}"></div><div class="field"><label>Email</label><input id="sbEmail" type="email" placeholder="email của bạn"></div><div class="field"><label>Mật khẩu</label><input id="sbPass" type="password" placeholder="Mật khẩu tài khoản"></div></div><div class="toolbar"><button onclick="connectCloud()">Lưu cấu hình</button><button class="secondary" onclick="cloudSignUp()">Tạo tài khoản</button><button class="secondary" onclick="cloudSignIn()">Đăng nhập & tải dữ liệu</button><button class="secondary" onclick="cloudSignOut()">Đăng xuất</button></div></section><section class="panel" style="margin-top:15px"><h2>Sao lưu và khôi phục dữ liệu</h2><div class="toolbar"><button onclick="backup()">↓ Xuất bản sao lưu JSON</button><label class="secondary" style="padding:10px 14px;border-radius:10px;cursor:pointer"><input type="file" id="restoreFile" accept="application/json" style="display:none" onchange="restore(event)">↑ Khôi phục từ JSON (Đẩy lên 4 bảng)</label><button class="secondary" onclick="exportOrders()">Xuất đơn hàng CSV</button></div><div class="summaryline"><span>Đơn hàng</span><strong>${db.orders.length}</strong></div><div class="summaryline"><span>Khách hàng</span><strong>${db.customers.length}</strong></div><div class="summaryline"><span>Sản phẩm</span><strong>${db.products.length}</strong></div><div class="summaryline"><span>Khoản chi</span><strong>${db.expenses.filter(e=>e.id!=='__GOAL__').length}</strong></div></section>`;
 }
 
 function openModal(title,html,after){
